@@ -21,8 +21,8 @@ export default defineConfig({
     trace: 'on-first-retry',
     video: 'retain-on-failure',
     screenshot: 'only-on-failure',
-    // Only use storageState if the file exists
-    storageState: loginAuthExists ? './LoginAuth.json' : undefined,
+    // CI setup creates this file after the configuration is loaded.
+    storageState: process.env.CI || loginAuthExists ? './LoginAuth.json' : undefined,
   },
 
   projects: [
