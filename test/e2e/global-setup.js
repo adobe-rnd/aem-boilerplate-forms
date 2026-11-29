@@ -39,6 +39,18 @@ async function globalSetup() {
     await browser.close();
     throw new Error(`AEM password step was not reached: ${JSON.stringify(state)}`, { cause: error });
   }
+  const submitControls = await page.locator('button, input[type="submit"]').evaluateAll((elements) => elements
+    .filter((element) => element.getClientRects().length > 0)
+    .map((element) => {
+      const name = (element.getAttribute('aria-label') || element.textContent || element.value || '').trim();
+      return {
+        tag: element.tagName,
+        type: element.getAttribute('type'),
+        name: /^(continue|sign in|log in|next|submit|back|cancel|show password|hide password)$/i.test(name) ? name : 'other',
+        passwordForm: !!element.closest('form')?.querySelector('input[type="password"]'),
+      };
+    }));
+  console.log(`AEM submit control structure: ${JSON.stringify(submitControls)}`);
   await page.getByRole('button', { name: 'Sign in', exact: true }).click();
 
   const frame = page.frameLocator(selectors.iFrame);
