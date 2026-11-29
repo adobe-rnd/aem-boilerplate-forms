@@ -26,11 +26,12 @@ test.describe('Form with Submit Button', async () => {
       await fillField(page, title, inputValues);
     }
     const responsePromise = page.waitForResponse(
-      (response) => response.url().includes(partialUrl) && response.status() === 200
+      (response) => response.url().includes(partialUrl) && response.request().method() === 'POST'
     );
     await page.getByRole('button', { name: 'Submit' }).click();
+    const response = await responsePromise;
+    expect(response.status()).toBe(200);
     await expect(page.getByText('Thank you for submitting the form.')).toBeVisible();
-    await responsePromise;
   });
 });
 
