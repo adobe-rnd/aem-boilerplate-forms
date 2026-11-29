@@ -22,7 +22,24 @@ async function globalSetup() {
   await expect(page.getByText('Create an account').last()).toBeVisible();
   await page.getByLabel('Email address').fill(emailId);
   await page.locator(selectors.continueButton).click();
-  await expect(page.getByText('Enter your password')).toBeVisible();
+  try {
+    await expect(page.getByText('Enter your password')).toBeVisible();
+  } catch (error) {
+    const location = new URL(page.url());
+    const text = await page.locator('body').innerText();
+    const state = {
+      location: `${location.origin}${location.pathname}`,
+      passwordInputVisible: await page.getByLabel('Password').first().isVisible(),
+      emailInputVisible: await page.getByLabel('Email address').isVisible(),
+      accountChooser: /personal account|company or school account|select an account/i.test(text),
+      verificationRequired: /verify your identity|verification code|security code|check your email/i.test(text),
+      accountNotFound: /couldn't find|could not find|account.*not exist|invalid email/i.test(text),
+      federatedLogin: /single sign-on|sign in to your organization/i.test(text),
+      rateLimited: /too many attempts|try again later/i.test(text),
+    };
+    await browser.close();
+    throw new Error(`AEM password step was not reached: ${JSON.stringify(state)}`, { cause: error });
+  }
   await page.getByLabel('Password').first().fill(password);
   await page.locator(selectors.submitButton).click();
 
