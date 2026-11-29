@@ -18,7 +18,7 @@ export default defineConfig({
   workers: process.env.CI ? 4 : undefined,
   reporter: [['html', { outputFolder: './test/e2e/reports/' }]],
   use: {
-    trace: 'on-first-retry',
+    trace: 'retain-on-failure',
     video: 'retain-on-failure',
     screenshot: 'only-on-failure',
     // CI setup creates this file after the configuration is loaded.
