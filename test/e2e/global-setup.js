@@ -8,7 +8,6 @@ const password = process.env.AEM_password;
 const selectors = {
   iFrame: 'iframe[id*="exc-app-sandbox"]',
   continueButton : 'div[class*="EmailPage"] button[type="submit"]',
-  submitButton: 'div[class$="PasswordPage"] button[type="submit"]'
 };
 
 async function globalSetup() {
@@ -40,7 +39,7 @@ async function globalSetup() {
     await browser.close();
     throw new Error(`AEM password step was not reached: ${JSON.stringify(state)}`, { cause: error });
   }
-  await page.locator(selectors.submitButton).click();
+  await page.getByRole('button', { name: 'Sign in', exact: true }).click();
 
   const frame = page.frameLocator(selectors.iFrame);
   await expect(frame.getByText('Navigation').first()).toBeVisible({ timeout: 45000 });
