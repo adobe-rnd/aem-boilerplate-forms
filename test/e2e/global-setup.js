@@ -7,6 +7,7 @@ const password = process.env.AEM_password;
 
 const selectors = {
   iFrame: 'iframe[id*="exc-app-sandbox"]',
+  continueButton : 'div[class*="EmailPage"] button[type="submit"]',
 };
 
 async function globalSetup() {
@@ -17,9 +18,9 @@ async function globalSetup() {
   page.setDefaultNavigationTimeout(60000);
   await page.goto(baseUrl, { waitUntil: 'domcontentloaded' });
   await page.getByRole('button', { name: 'Sign in with Adobe' }).click();
-  const emailInput = page.getByLabel('Email address');
-  await emailInput.fill(emailId);
-  await page.locator('form').filter({ has: emailInput }).locator('button[type="submit"]').click();
+  await expect(page.getByText('Create an account').last()).toBeVisible();
+  await page.getByLabel('Email address').fill(emailId);
+  await page.locator(selectors.continueButton).click();
   const passwordInput = page.getByLabel('Password').first();
   await passwordInput.fill(password);
   await page.locator('form').filter({ has: passwordInput }).locator('button[type="submit"]').click();
