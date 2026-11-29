@@ -29,7 +29,7 @@ test.describe('Component properties validation in UE', () => {
     }
     await componentUtils.verifyAndClickContentTree(frame);
     const componentPathInContentTree = frame.locator(`[role="row"][data-resource$="${fieldPath}/${component}"]`).first();
-    await universalEditorBase.expandContentTreeField(page, frame, fieldPath);
+    await universalEditorBase.expandContentTreeField(frame, fieldPath);
     await expect(componentPathInContentTree).toBeVisible();
     await componentPathInContentTree.scrollIntoViewIfNeeded();
     await componentPathInContentTree.click({ force: true });

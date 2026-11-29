@@ -69,6 +69,7 @@ export class UniversalEditorBase {
     const componentPath = `${this.selectors.componentPath}${component}"]`;
     await expect(iframe.locator(componentPath)).toBeVisible({ timeout: 20000 });
     await iframe.locator(componentPath).click({ force: true });
+    await this.expandContentTreeField(frame, 'content/root/section/form');
     await expect(frame.locator(`[role="row"][data-resource*="/${component}"]`)).toBeVisible({ timeout: 2000 });
   }
 
@@ -90,13 +91,13 @@ export class UniversalEditorBase {
   // This function expands the tree nodes in the content tree to reach a specific field.
   // Do not include leaf nodes (fields) in the path that do not have an expand/collapse button.
   // Only intermediate nodes with expandable behavior should be part of the path.
-  async expandContentTreeField(page, frame,  path) {
+  async expandContentTreeField(frame, path) {
     await this.componentUtils.verifyAndClickContentTree(frame);
     const nodeNames = path.split('/').filter(Boolean);
     for (let i = 1; i <= nodeNames.length; i += 1) {
       const nodePath = nodeNames.slice(0, i).join('/');
       const row = frame.locator(`[role="row"][data-resource$="${nodePath}"]`).first();
-      await expect(row).toBeVisible({ timeout: 5000 });
+      await expect(row).toHaveAttribute('aria-expanded', /^(true|false)$/, { timeout: 5000 });
       if (await row.getAttribute('aria-expanded') === 'false') {
         await row.locator('button[slot="chevron"]').click();
       }
