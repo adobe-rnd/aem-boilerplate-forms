@@ -23,7 +23,7 @@ async function globalSetup() {
   await page.getByLabel('Email address').fill(emailId);
   await page.locator(selectors.continueButton).click();
   try {
-    await expect(page.getByText('Enter your password')).toBeVisible();
+    await page.getByLabel('Password').first().fill(password);
   } catch (error) {
     const location = new URL(page.url());
     const text = await page.locator('body').innerText();
@@ -40,7 +40,6 @@ async function globalSetup() {
     await browser.close();
     throw new Error(`AEM password step was not reached: ${JSON.stringify(state)}`, { cause: error });
   }
-  await page.getByLabel('Password').first().fill(password);
   await page.locator(selectors.submitButton).click();
 
   const frame = page.frameLocator(selectors.iFrame);
