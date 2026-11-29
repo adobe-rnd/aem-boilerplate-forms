@@ -20,9 +20,11 @@ export class ComponentUtils {
     await frame.getByText("OK").click();
   }
   async verifyAndClickContentTree(frame) {
+    const toggleButton = frame.getByRole('button', { name: 'Content tree', exact: true });
     const contentTree = frame.getByRole('treegrid', { name: 'Content tree', exact: true });
+    await expect(toggleButton).toBeVisible({ timeout: 10000 });
     if (!await contentTree.isVisible()) {
-      await frame.getByRole('button', { name: 'Content tree', exact: true }).click();
+      await toggleButton.click();
     }
     await expect(contentTree).toBeVisible({ timeout: 10000 });
   }

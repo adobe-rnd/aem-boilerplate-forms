@@ -1,7 +1,7 @@
 import { defineConfig, devices } from '@playwright/test';
 import fs from 'fs';
 
-// Check if LoginAuth.json exists
+// Local runs reuse an existing session; CI generates it in global setup.
 const loginAuthExists = fs.existsSync('./LoginAuth.json');
 
 export default defineConfig({
