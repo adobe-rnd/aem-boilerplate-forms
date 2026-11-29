@@ -35,13 +35,7 @@ test.describe('Component properties validation in UE', () => {
     await componentPathInContentTree.click({ force: true });
     await expect(componentPathInContentTree).toHaveAttribute('aria-selected', 'true');
     await frame.locator(selectors.propertyPagePath).click();
-
-    // Ensure property field is visible, reload if not
-    const isPropertyVisible = frame.getByRole('tablist').last();
-    if (!await isPropertyVisible.isVisible({ timeout: 6000 })) {
-      await page.reload();
-      await expect(isPropertyVisible).toBeVisible({ timeout: 10000 });
-    }
+    await expect(frame.getByRole('tablist').last()).toBeVisible({ timeout: 10000 });
 
     // Fill and validate the component title
     const titleLocator = frame.getByRole('textbox', { name: 'Title', exact: true });

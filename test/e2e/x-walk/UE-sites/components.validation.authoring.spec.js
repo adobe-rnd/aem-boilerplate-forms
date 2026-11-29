@@ -28,16 +28,18 @@ test.describe('Forms Authoring in Universal Editor tests', () => {
       await expect(adaptiveFormPathInUE).toBeVisible({ timeout: 10000 });
     }
     await page.reload();
+    // The form block annotates every field in the same pass that adds form.edit-mode.
+    await expect(iframe.locator(universalEditorBase.selectors.annotatedForm)).toBeVisible({ timeout: 16000 });
     await componentUtils.verifyAndClickContentTree(frame);
 
-    try {
-      await componentPathInUE.first().waitFor({ state: 'visible', timeout: 10000 });
+    if (await iframe.locator(`[data-aue-resource*="/${component}"]`).count() > 0) {
+      await expect(componentPathInUE.first()).toBeVisible({ timeout: 10000 });
       await universalEditorBase.verifyComponentDelete(page, frame, component);
-    } catch (error) {}
+    }
   });
 
   test('Adding a new component and checking the markup @chromium-only', async ({page}) => {
-    const formPath = frame.locator(universalEditorBase.selectors.formPathInUeSites);
+    const formPath = frame.locator(universalEditorBase.selectors.adaptiveFormPathInUE);
     await formPath.scrollIntoViewIfNeeded();
     await formPath.click();
     await universalEditorBase.verifyComponentInsert({frame, iframe,  componentName, component});
