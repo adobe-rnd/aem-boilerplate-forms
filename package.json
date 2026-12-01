@@ -83,8 +83,12 @@
     "@aemforms/af-formatters": "0.22.167",
     "@aemforms/af-custom-functions": "1.0.14",
     "@babel/eslint-parser": "7.28.0",
+<<<<<<< HEAD
     "@playwright/test": "^1.43.1",
 >>>>>>> cd081e8 (chore:monthly sync from xwalk (#112))
+=======
+    "@playwright/test": "^1.65.1",
+>>>>>>> 2e68e4c (fix: upgrade Playwright for Ubuntu 26.04 runners (#235))
     "@testing-library/dom": "9.3.4",
     "@testing-library/user-event": "14.3.0",
     "@types/node": "20.12.7",
