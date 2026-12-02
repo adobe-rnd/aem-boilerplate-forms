@@ -1,7 +1,7 @@
 import { defineConfig, devices } from '@playwright/test';
 import fs from 'fs';
 
-// Check if LoginAuth.json exists
+// Local runs reuse an existing session; CI generates it in global setup.
 const loginAuthExists = fs.existsSync('./LoginAuth.json');
 
 export default defineConfig({
@@ -18,11 +18,11 @@ export default defineConfig({
   workers: process.env.CI ? 4 : undefined,
   reporter: [['html', { outputFolder: './test/e2e/reports/' }]],
   use: {
-    trace: 'on-first-retry',
+    trace: 'retain-on-failure',
     video: 'retain-on-failure',
     screenshot: 'only-on-failure',
-    // Only use storageState if the file exists
-    storageState: loginAuthExists ? './LoginAuth.json' : undefined,
+    // CI setup creates this file after the configuration is loaded.
+    storageState: process.env.CI || loginAuthExists ? './LoginAuth.json' : undefined,
   },
 
   projects: [
