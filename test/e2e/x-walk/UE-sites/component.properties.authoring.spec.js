@@ -28,23 +28,17 @@ test.describe('Component properties validation in UE', () => {
       await expect(componentPathInUE).toBeVisible({ timeout: 20000 });
     }
     await componentUtils.verifyAndClickContentTree(frame);
-    const componentPathInContentTree = frame.locator(`li[data-resource$="${fieldPath}/${component}"][class*="treenode"]`).first();
-    await universalEditorBase.expandContentTreeField(page, frame, fieldPath);
+    const componentPathInContentTree = frame.locator(`[role="row"][data-resource$="${fieldPath}/${component}"]`).first();
+    await universalEditorBase.expandContentTreeField(frame, fieldPath);
     await expect(componentPathInContentTree).toBeVisible();
     await componentPathInContentTree.scrollIntoViewIfNeeded();
     await componentPathInContentTree.click({ force: true });
+    await expect(componentPathInContentTree).toHaveAttribute('aria-selected', 'true');
     await frame.locator(selectors.propertyPagePath).click();
-    await expect(frame.locator(`.Breadcrumb span[role="none"]:has-text("${componentName}")`)).toBeVisible();
-
-    // Ensure property field is visible, reload if not
-    const isPropertyVisible = frame.locator('.is-canvas [class*="TabsPanel-tabs"]').last();
-    if (!await isPropertyVisible.isVisible({ timeout: 6000 })) {
-      await page.reload();
-      await expect(isPropertyVisible).toBeVisible({ timeout: 10000 });
-    }
+    await expect(frame.getByRole('tablist').last()).toBeVisible({ timeout: 10000 });
 
     // Fill and validate the component title
-    const titleLocator = frame.locator(selectors.componentTitleInProperties);
+    const titleLocator = frame.getByRole('textbox', { name: 'Title', exact: true });
     const componentTitle = `${componentName}-${randomValues}`;
     await titleLocator.fill(componentTitle);
     await titleLocator.blur();
