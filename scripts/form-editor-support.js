@@ -343,8 +343,9 @@ export async function applyChanges(event) {
         const jsonContent = codeEl?.textContent;
         if (jsonContent) {
           const formDef = decode(jsonContent);
-          const { cssPath = '' } = resolveFormTheme(formDef?.properties);
-          if ((block.dataset.formStyle ?? '') !== cssPath) {
+          const { themeClass = '', cssPath = '' } = resolveFormTheme(formDef?.properties);
+          if ((block.dataset.formStyle ?? '') !== cssPath
+            || (block.dataset.formTheme ?? '') !== themeClass) {
             loadFormCustomStyles(formDef, block);
           }
           if (element.classList.contains('panel-wrapper')) {

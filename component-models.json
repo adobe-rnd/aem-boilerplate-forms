@@ -255,6 +255,21 @@
             }
           ]
         }
+      },
+      {
+        "component": "text",
+        "name": "themeName",
+        "label": "Theme name",
+        "valueType": "string",
+        "description": "Optional. Adds the class theme-<name> to the form so your stylesheet can be scoped to .form.theme-<name>. Use lowercase letters, numbers and hyphens.",
+        "condition": {
+          "===": [
+            {
+              "var": "theme"
+            },
+            "custom"
+          ]
+        }
       }
     ]
   },

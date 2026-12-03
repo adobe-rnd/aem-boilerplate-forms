@@ -168,6 +168,25 @@ describe('Custom form styles', () => {
       });
     });
 
+    it('adds a theme class from themeName when theme is "custom"', () => {
+      assert.deepStrictEqual(resolveFormTheme({ theme: 'custom', style: 'styles/acme.css', themeName: 'Acme' }), {
+        cssPath: '/styles/acme.css',
+        themeClass: 'theme-acme',
+      });
+    });
+
+    it('ignores themeName unless theme is "custom"', () => {
+      assert.deepStrictEqual(resolveFormTheme({ style: 'styles/acme.css', themeName: 'acme' }), {
+        cssPath: '/styles/acme.css',
+      });
+    });
+
+    it('ignores an invalid themeName but still loads the style path', () => {
+      assert.deepStrictEqual(resolveFormTheme({ theme: 'custom', style: 'styles/acme.css', themeName: 'acme corp' }), {
+        cssPath: '/styles/acme.css',
+      });
+    });
+
     it('uses the style path when theme is unset (legacy forms)', () => {
       assert.deepStrictEqual(resolveFormTheme({ style: '/styles/custom.css' }), {
         cssPath: '/styles/custom.css',

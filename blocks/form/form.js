@@ -504,6 +504,7 @@ const CUSTOM_THEME = 'custom';
  * Resolves the stylesheet and block class for a form's theme configuration.
  * - A named `theme` loads `blocks/form/themes/<name>/<name>.css` and adds `theme-<name>`.
  * - `theme` set to `custom`, or unset (legacy forms), loads the `style` path if present.
+ *   With `custom`, an optional `themeName` adds `theme-<themeName>` for scoping.
  * @param {object} [properties] form definition properties
  * @returns {{ themeClass?: string, cssPath?: string }}
  */
@@ -516,11 +517,20 @@ export function resolveFormTheme(properties = {}) {
     }
     return { themeClass: `theme-${theme}`, cssPath: `/blocks/form/themes/${theme}/${theme}.css` };
   }
+  const result = {};
   const style = properties?.style;
   if (style) {
-    return { cssPath: style.startsWith('/') ? style : `/${style}` };
+    result.cssPath = style.startsWith('/') ? style : `/${style}`;
   }
-  return {};
+  const themeName = typeof properties?.themeName === 'string' ? properties.themeName.trim().toLowerCase() : '';
+  if (theme === CUSTOM_THEME && themeName) {
+    if (THEME_NAME_PATTERN.test(themeName)) {
+      result.themeClass = `theme-${themeName}`;
+    } else {
+      console.warn(`Ignoring invalid custom theme name: ${themeName}`);
+    }
+  }
+  return result;
 }
 
 /**
@@ -537,7 +547,10 @@ export function loadFormCustomStyles(formDef, block) {
         .forEach((cls) => block.classList.remove(cls));
       if (themeClass) block.classList.add(themeClass);
     }
-    if (block?.dataset) block.dataset.formStyle = cssPath || '';
+    if (block?.dataset) {
+      block.dataset.formTheme = themeClass || '';
+      block.dataset.formStyle = cssPath || '';
+    }
     if (cssPath) {
       const base = (window.hlx?.codeBasePath || '').replace(/\/$/, '');
       loadCSS(`${base}${cssPath}`);
