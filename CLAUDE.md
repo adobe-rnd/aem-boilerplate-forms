@@ -55,6 +55,7 @@ blocks/form/
 │   └── wizard/
 ├── integrations/
 │   └── recaptcha.js                  — Google reCAPTCHA integration
+├── themes/<name>/<name>.css          — Selectable form themes scoped to .form.theme-<name>
 └── models/                           — JSON schema fragments for authoring
 ```
 
