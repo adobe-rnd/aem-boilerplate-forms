@@ -183,6 +183,28 @@ describe('Universal Editor Authoring Test Cases', () => {
     }
   });
 
+  it('applies an updated form theme on UE patch without a reload', async () => {
+    window.hlx.codeBasePath = '../../';
+    await renderForm(ueFormDefForPatchTitleTest);
+    const block = document.querySelector('.form.block');
+    block.classList.add('theme-old');
+    const event = JSON.parse(JSON.stringify(uePatchTitleEvent));
+    const [update] = event.response.updates;
+    update.content = update.content.replace(
+      '\\"properties\\":{\\"fd:path\\"',
+      '\\"properties\\":{\\"theme\\":\\"dark\\",\\"fd:path\\"',
+    );
+    assert.ok(update.content.includes('\\"theme\\":\\"dark\\"'), 'fixture should contain the theme');
+
+    const applied = await applyChanges({ detail: event });
+
+    assert.equal(applied, true);
+    assert.ok(block.classList.contains('theme-dark'));
+    assert.ok(!block.classList.contains('theme-old'));
+    assert.ok(document.head.querySelector('link[rel="stylesheet"][href*="blocks/form/themes/dark/dark.css"]'));
+    document.body.replaceChildren();
+  });
+
   it('test UE add event', async () => {
     await renderForm(ueFormDefForAddTest);
     window.hlx.codeBasePath = '../../';

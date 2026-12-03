@@ -523,7 +523,12 @@ export function resolveFormTheme(properties = {}) {
   return {};
 }
 
-function loadFormCustomStyles(formDef, block) {
+/**
+ * Applies the form's theme class to the block and loads its theme or custom stylesheet.
+ * @param {object} formDef form definition
+ * @param {HTMLElement} [block] form block element
+ */
+export function loadFormCustomStyles(formDef, block) {
   try {
     const { themeClass, cssPath } = resolveFormTheme(formDef?.properties);
     if (block?.classList) {
