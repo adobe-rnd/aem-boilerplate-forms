@@ -25,6 +25,16 @@
 
     color: var(--form-label-color);
     background-color: var(--form-background-color);
+
+    /* Native controls (checkbox, radio, date picker, select) render in dark mode */
+    color-scheme: dark;
+    accent-color: #4a8ef0;
+}
+
+/* The card around the block is styled outside it; match it to the theme */
+main div.form-wrapper:has(> .form.theme-dark) {
+    background: #1e1e1e;
+    box-shadow: 0 4px 24px rgb(0 0 0 / 35%);
 }
 
 /* Components */
@@ -32,4 +42,17 @@
 .form.theme-dark select,
 .form.theme-dark textarea {
     color: var(--form-label-color);
+}
+
+.form.theme-dark input::placeholder,
+.form.theme-dark textarea::placeholder {
+    color: #8a8a8a;
+}
+
+.form.theme-dark input:focus,
+.form.theme-dark select:focus,
+.form.theme-dark textarea:focus {
+    border-color: #4a8ef0;
+    outline: 2px solid rgb(74 142 240 / 35%);
+    outline-offset: 0;
 }
