@@ -42,72 +42,63 @@
       "id": "form",
       "fields": [
         {
-          "component": "container",
-          "name": "basic",
-          "label": "Use the Edit Form Properties extension to configure Adaptive Form properties, including Submit Action, Prefill, and Thank-You options.",
-          "description": "Visit https://www.adobe.com/go/learn_aemforms_cs_properties_ext for more details.",
-          "collapsible": false,
-          "fields": [
+          "component": "text",
+          "name": "customFunctionsPath",
+          "label": "Form Specific Custom Functions Path",
+          "valueType": "string"
+        },
+        {
+          "component": "select",
+          "name": "theme",
+          "label": "Theme",
+          "valueType": "string",
+          "description": "Select a theme from blocks/form/themes, or choose 'Custom path' to load your own stylesheet.",
+          "options": [
             {
-              "component": "text",
-              "name": "customFunctionsPath",
-              "label": "Form Specific Custom Functions Path",
-              "valueType": "string"
+              "name": "Default",
+              "value": ""
             },
             {
-              "component": "select",
-              "name": "theme",
-              "label": "Theme",
-              "valueType": "string",
-              "description": "Select a theme from blocks/form/themes, or choose 'Custom path' to load your own stylesheet.",
-              "options": [
-                {
-                  "name": "Default",
-                  "value": ""
-                },
-                {
-                  "name": "Dark",
-                  "value": "dark"
-                },
-                {
-                  "name": "Custom path…",
-                  "value": "custom"
-                }
-              ]
+              "name": "Dark",
+              "value": "dark"
             },
             {
-              "component": "text",
-              "name": "style",
-              "label": "Form Specific styles path",
-              "valueType": "string",
-              "condition": {
-                "or": [
+              "name": "Custom path…",
+              "value": "custom"
+            }
+          ]
+        },
+        {
+          "component": "text",
+          "name": "style",
+          "label": "Form Specific styles path",
+          "valueType": "string",
+          "condition": {
+            "or": [
+              {
+                "===": [
                   {
-                    "===": [
-                      {
-                        "var": "theme"
-                      },
-                      "custom"
-                    ]
+                    "var": "theme"
+                  },
+                  "custom"
+                ]
+              },
+              {
+                "and": [
+                  {
+                    "!": {
+                      "var": "theme"
+                    }
                   },
                   {
-                    "and": [
-                      {
-                        "!": {
-                          "var": "theme"
-                        }
-                      },
-                      {
-                        "!!": {
-                          "var": "style"
-                        }
-                      }
-                    ]
+                    "!!": {
+                      "var": "style"
+                    }
                   }
                 ]
               }
-            }
-          ]
+            ]
+          }
         }
       ]
     },
