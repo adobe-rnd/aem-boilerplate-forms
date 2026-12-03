@@ -18,7 +18,7 @@
  * the terms of the Adobe license agreement accompanying it.
  ************************************************************************ */
 import decorate, {
-  generateFormRendition, fetchForm, loadFormCustomStyles,
+  generateFormRendition, fetchForm, loadFormCustomStyles, resolveFormTheme,
 } from '../blocks/form/form.js';
 import { loadCSS } from './aem.js';
 import { handleAccordionNavigation } from '../blocks/form/components/accordion/accordion.js';
@@ -343,8 +343,10 @@ export async function applyChanges(event) {
         const jsonContent = codeEl?.textContent;
         if (jsonContent) {
           const formDef = decode(jsonContent);
-          // form properties such as theme/style may have changed
-          loadFormCustomStyles(formDef, block);
+          const { cssPath = '' } = resolveFormTheme(formDef?.properties);
+          if ((block.dataset.formStyle ?? '') !== cssPath) {
+            loadFormCustomStyles(formDef, block);
+          }
           if (element.classList.contains('panel-wrapper')) {
             element = element.parentNode;
           }

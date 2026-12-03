@@ -205,6 +205,21 @@ describe('Universal Editor Authoring Test Cases', () => {
     document.body.replaceChildren();
   });
 
+  it('does not touch form styles on UE patch when theme is unchanged', async () => {
+    window.hlx.codeBasePath = '../../';
+    await renderForm(ueFormDefForPatchTitleTest);
+    const block = document.querySelector('.form.block');
+    block.classList.add('theme-untouched');
+    document.head.innerHTML = '';
+
+    const applied = await applyChanges({ detail: uePatchTitleEvent });
+
+    assert.equal(applied, true);
+    assert.ok(block.classList.contains('theme-untouched'));
+    assert.equal(document.head.querySelectorAll('link[rel="stylesheet"]').length, 0);
+    document.body.replaceChildren();
+  });
+
   it('test UE add event', async () => {
     await renderForm(ueFormDefForAddTest);
     window.hlx.codeBasePath = '../../';

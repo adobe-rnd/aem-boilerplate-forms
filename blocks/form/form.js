@@ -537,6 +537,7 @@ export function loadFormCustomStyles(formDef, block) {
         .forEach((cls) => block.classList.remove(cls));
       if (themeClass) block.classList.add(themeClass);
     }
+    if (block?.dataset) block.dataset.formStyle = cssPath || '';
     if (cssPath) {
       const base = (window.hlx?.codeBasePath || '').replace(/\/$/, '');
       loadCSS(`${base}${cssPath}`);
