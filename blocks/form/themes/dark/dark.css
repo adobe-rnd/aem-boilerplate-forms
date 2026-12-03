@@ -1,0 +1,35 @@
+/*
+ * Example form theme.
+ * Layout: blocks/form/themes/<name>/<name>.css is the entry file; keep fonts and
+ * assets alongside it. Scope every rule to `.form.theme-<name>`. Override --form-*
+ * tokens first, then add per-component rules only where tokens are not enough.
+ */
+
+/* Variables */
+.form.theme-dark {
+    --form-background-color: #1e1e1e;
+    --form-label-color: #e0e0e0;
+    --form-paragraph-color: #c8c8c8;
+    --form-fieldset-legend-color: #e0e0e0;
+    --form-input-background-color: #2b2b2b;
+    --form-input-border-color: #5c5c5c;
+    --form-input-disable-color: #3a3a3a;
+    --form-button-color: #fff;
+    --form-button-background-color: #4a8ef0;
+    --form-button-background-hover-color: #2f74d8;
+    --form-upload-color: #e0e0e0;
+    --form-upload-background-color: #2b2b2b;
+    --form-card-background: #2b2b2b;
+    --form-card-border-color: #3a3a3a;
+    --form-card-selected-border-color: #4a8ef0;
+
+    color: var(--form-label-color);
+    background-color: var(--form-background-color);
+}
+
+/* Components */
+.form.theme-dark input,
+.form.theme-dark select,
+.form.theme-dark textarea {
+    color: var(--form-label-color);
+}

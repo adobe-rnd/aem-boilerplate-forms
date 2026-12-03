@@ -211,10 +211,57 @@
             "valueType": "string"
           },
           {
+            "component": "select",
+            "name": "theme",
+            "label": "Theme",
+            "valueType": "string",
+            "description": "Select a theme from blocks/form/themes, or choose 'Custom path' to load your own stylesheet.",
+            "options": [
+              {
+                "name": "Default",
+                "value": ""
+              },
+              {
+                "name": "Dark",
+                "value": "dark"
+              },
+              {
+                "name": "Custom path…",
+                "value": "custom"
+              }
+            ]
+          },
+          {
             "component": "text",
             "name": "style",
             "label": "Form Specific styles path",
-            "valueType": "string"
+            "valueType": "string",
+            "condition": {
+              "or": [
+                {
+                  "===": [
+                    {
+                      "var": "theme"
+                    },
+                    "custom"
+                  ]
+                },
+                {
+                  "and": [
+                    {
+                      "!": {
+                        "var": "theme"
+                      }
+                    },
+                    {
+                      "!!": {
+                        "var": "style"
+                      }
+                    }
+                  ]
+                }
+              ]
+            }
           }
         ]
       }
