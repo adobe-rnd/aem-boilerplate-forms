@@ -17,7 +17,9 @@
  * Adobe permits you to use and modify this file solely in accordance with
  * the terms of the Adobe license agreement accompanying it.
  ************************************************************************ */
-import decorate, { generateFormRendition, fetchForm } from '../blocks/form/form.js';
+import decorate, {
+  generateFormRendition, fetchForm, loadFormCustomStyles, resolveFormTheme,
+} from '../blocks/form/form.js';
 import { loadCSS } from './aem.js';
 import { handleAccordionNavigation } from '../blocks/form/components/accordion/accordion.js';
 import { createButton as createRepeatButton } from '../blocks/form/components/repeat/repeat.js';
@@ -341,6 +343,11 @@ export async function applyChanges(event) {
         const jsonContent = codeEl?.textContent;
         if (jsonContent) {
           const formDef = decode(jsonContent);
+          const { themeClass = '', cssPath = '' } = resolveFormTheme(formDef?.properties);
+          if ((block.dataset.formStyle ?? '') !== cssPath
+            || (block.dataset.formTheme ?? '') !== themeClass) {
+            loadFormCustomStyles(formDef, block);
+          }
           if (element.classList.contains('panel-wrapper')) {
             element = element.parentNode;
           }
