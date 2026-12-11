@@ -152,7 +152,8 @@
         "text-input",
         "tnc",
         "wizard",
-        "range"
+        "range",
+        "live-amount-input"
       ]
     }
   ]
