@@ -3,7 +3,7 @@ import { expect } from '../../fixtures.js';
 export class CanvasUtils {
 
   getSelectedComponentLocator(frame, component) {
-    return frame.locator(`li[data-resource*="/${component}"] [class*="node-content selected"]`);
+    return frame.locator(`[role="row"][data-resource*="/${component}"][aria-selected="true"]`);
   }
 
   getComponentLocator(frame, component) {

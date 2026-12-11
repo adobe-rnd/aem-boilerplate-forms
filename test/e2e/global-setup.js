@@ -8,7 +8,6 @@ const password = process.env.AEM_password;
 const selectors = {
   iFrame: 'iframe[id*="exc-app-sandbox"]',
   continueButton : 'div[class*="EmailPage"] button[type="submit"]',
-  submitButton: 'div[class$="PasswordPage"] button[type="submit"]'
 };
 
 async function globalSetup() {
@@ -22,13 +21,9 @@ async function globalSetup() {
   await expect(page.getByText('Create an account').last()).toBeVisible();
   await page.getByLabel('Email address').fill(emailId);
   await page.locator(selectors.continueButton).click();
-  // Wait on the password field itself, not IMS heading copy: the sign-in UI text
-  // ("Enter your password") drifts across IMS releases, but the password input is the
-  // stable precondition for the next fill.
-  const passwordField = page.getByLabel('Password').first();
-  await expect(passwordField).toBeVisible();
-  await passwordField.fill(password);
-  await page.locator(selectors.submitButton).click();
+  const passwordInput = page.getByLabel('Password').first();
+  await passwordInput.fill(password);
+  await page.locator('form').filter({ has: passwordInput }).locator('button[type="submit"]').click();
 
   const frame = page.frameLocator(selectors.iFrame);
   await expect(frame.getByText('Navigation').first()).toBeVisible({ timeout: 45000 });

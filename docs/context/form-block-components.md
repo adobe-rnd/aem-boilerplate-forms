@@ -75,7 +75,7 @@ All 11 registered field renderers:
 5. **Validation attributes:**
    - Required attribute
    - aria-describedby for description
-   - Email pattern validation
+   - No pattern is forced on email inputs; the browser's `type=email` check applies, plus any author-defined pattern
 6. **File constraints:** minItems, maxItems, maxFileSize
 7. **Constraint messages:** setConstraintsMessage stores custom error messages
 
@@ -171,3 +171,14 @@ export default async function(element, fd, container, formId) {
    - Contains the field's DOM structure
    - Has dataset.id matching the field ID
    - Access fd parameter for field definition
+
+## Section 10: Form Themes and Custom Styles
+
+Authors pick a **Theme** (`properties.theme`) in the form properties (`_form.json`). `resolveFormTheme` in `form.js` decides what to load, and `loadFormCustomStyles` applies it during `setupForm`:
+
+- **Named theme** (e.g. `dark`): adds `theme-<name>` to the block and lazy-loads `blocks/form/themes/<name>/<name>.css`. Names must match `^[a-z0-9][a-z0-9-]*$`.
+- **`custom`** or **unset** (legacy forms): loads `properties.style` (relative to `codeBasePath`) as before. Document-based forms set `style` via a `style: <path>` block row. With `custom`, an optional `properties.themeName` adds `theme-<themeName>` so the custom stylesheet can be scoped like a built-in theme.
+
+In the Universal Editor, `applyChanges` in `scripts/form-editor-support.js` re-applies styles only when the resolved theme class or stylesheet differs from the block's `data-form-theme` / `data-form-style`.
+
+Theme layout: one folder per theme, with `<name>.css` as the entry point and fonts/assets alongside. Scope every rule to `.form.theme-<name>`. Override `--form-*` tokens directly (tokens derived in `:root`, such as `--form-label-color`, do not pick up base-variable overrides), then add per-component rules only where tokens are not enough. To offer a new theme to authors, add its folder and an option to the `theme` select in `_form.json`, then run `npm run build:json`.

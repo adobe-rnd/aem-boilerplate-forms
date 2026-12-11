@@ -1,6 +1,8 @@
 import { createOptimizedPicture, loadCSS } from '../../scripts/aem.js';
 import transferRepeatableDOM, { insertAddButton, insertRemoveButton } from './components/repeat/repeat.js';
-import { emailPattern, getSubmitBaseUrl, SUBMISSION_SERVICE } from './constant.js';
+import {
+  getSubmitBaseUrl, SUBMISSION_SERVICE, SUPPORTED_SUBMISSION_ACTION_TYPES,
+} from './constant.js';
 import GoogleReCaptcha from './integrations/recaptcha.js';
 import componentDecorator from './mappings.js';
 import { handleSubmit } from './submit.js';
@@ -230,9 +232,6 @@ function inputDecorator(field, element) {
     }
     if (field.default !== undefined) {
       input.setAttribute('value', field.default);
-    }
-    if (input.type === 'email') {
-      input.pattern = emailPattern;
     }
     setConstraintsMessage(element, field.constraintMessages);
     element.dataset.required = field.required;
@@ -498,25 +497,77 @@ function addRequestContextToForm(formDef) {
   }
 }
 
-function loadFormCustomStyles(formDef) {
-  const { style } = formDef?.properties || {};
+const THEME_NAME_PATTERN = /^[a-z0-9][a-z0-9-]*$/;
+const CUSTOM_THEME = 'custom';
+
+/**
+ * Resolves the stylesheet and block class for a form's theme configuration.
+ * - A named `theme` loads `blocks/form/themes/<name>/<name>.css` and adds `theme-<name>`.
+ * - `theme` set to `custom`, or unset (legacy forms), loads the `style` path if present.
+ *   With `custom`, an optional `themeName` adds `theme-<themeName>` for scoping.
+ * @param {object} [properties] form definition properties
+ * @returns {{ themeClass?: string, cssPath?: string }}
+ */
+export function resolveFormTheme(properties = {}) {
+  const theme = typeof properties?.theme === 'string' ? properties.theme.trim().toLowerCase() : '';
+  if (theme && theme !== CUSTOM_THEME) {
+    if (!THEME_NAME_PATTERN.test(theme)) {
+      console.warn(`Ignoring invalid form theme name: ${theme}`);
+      return {};
+    }
+    return { themeClass: `theme-${theme}`, cssPath: `/blocks/form/themes/${theme}/${theme}.css` };
+  }
+  const result = {};
+  const style = properties?.style;
   if (style) {
-    try {
-      const base = (window.hlx?.codeBasePath || '').replace(/\/$/, '');
-      const stylePath = style.startsWith('/') ? style : `/${style}`;
-      loadCSS(`${base}${stylePath}`);
-    } catch (error) {
-      console.error('Failed to load form CSS:', error);
+    result.cssPath = style.startsWith('/') ? style : `/${style}`;
+  }
+  const themeName = typeof properties?.themeName === 'string' ? properties.themeName.trim().toLowerCase() : '';
+  if (theme === CUSTOM_THEME && themeName) {
+    if (THEME_NAME_PATTERN.test(themeName)) {
+      result.themeClass = `theme-${themeName}`;
+    } else {
+      console.warn(`Ignoring invalid custom theme name: ${themeName}`);
     }
   }
+  return result;
+}
+
+/**
+ * Applies the form's theme class to the block and loads its theme or custom stylesheet.
+ * @param {object} formDef form definition
+ * @param {HTMLElement} [block] form block element
+ */
+export function loadFormCustomStyles(formDef, block) {
+  try {
+    const { themeClass, cssPath } = resolveFormTheme(formDef?.properties);
+    if (block?.classList) {
+      [...block.classList]
+        .filter((cls) => cls.startsWith('theme-'))
+        .forEach((cls) => block.classList.remove(cls));
+      if (themeClass) block.classList.add(themeClass);
+    }
+    if (block?.dataset) {
+      block.dataset.formTheme = themeClass || '';
+      block.dataset.formStyle = cssPath || '';
+    }
+    if (cssPath) {
+      const base = (window.hlx?.codeBasePath || '').replace(/\/$/, '');
+      loadCSS(`${base}${cssPath}`);
+    }
+  } catch (error) {
+    console.error('Failed to load form CSS:', error);
+  }
+}
+
+function shouldRouteToSubmissionService(actionType) {
+  return SUPPORTED_SUBMISSION_ACTION_TYPES.includes(actionType);
 }
 
 async function setupForm(formDef, { pathname, block, editMode = false } = {}) {
   const submitProps = formDef?.properties?.['fd:submit'];
   const actionType = submitProps?.actionName || formDef?.properties?.actionType;
-  const spreadsheetUrl = submitProps?.spreadsheet?.spreadsheetUrl
-    || formDef?.properties?.spreadsheetUrl;
-  if (actionType === 'spreadsheet' && spreadsheetUrl) {
+  if (shouldRouteToSubmissionService(actionType)) {
     // Check if we're in an iframe and use parent window path if available
     const iframePath = window.frameElement ? window.parent.location.pathname
       : window.location.pathname;
@@ -531,14 +582,14 @@ async function setupForm(formDef, { pathname, block, editMode = false } = {}) {
 
   if (isDocumentBasedForm(formDef)) {
     def = new DocBasedFormToAF().transform(formDef, { block });
-    loadFormCustomStyles(def);
+    loadFormCustomStyles(def, block);
     form = (await createForm(def, null, 'sheet'))?.form;
     const docRuleEngine = await import('./rules-doc/index.js');
     docRuleEngine.default(def, form);
     form.dataset.source = 'sheet';
     form.dataset.rules = false;
   } else {
-    loadFormCustomStyles(formDef);
+    loadFormCustomStyles(formDef, block);
     afModule = await import('./rules/index.js');
     addRequestContextToForm(formDef);
     if (afModule && afModule.initAdaptiveForm && !editMode) {
