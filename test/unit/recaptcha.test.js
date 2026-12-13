@@ -173,14 +173,24 @@ describe('Captcha required constraint', () => {
       config = { siteKey, version: 'v2', uri: `https://www.recaptcha.net/recaptcha/api.js?hl=fr&case=${sequence}` };
       callbacks = [];
       instances = [];
+      const responses = [];
       api = {
         ready: (callback) => callback(),
         render: sandbox.spy((container, options) => {
-          callbacks.push(options);
-          return callbacks.length - 1;
+          container.innerHTML = '<div class="grecaptcha-badge"></div>';
+          const id = callbacks.length;
+          callbacks.push({
+            ...options,
+            callback: (token) => {
+              responses[id] = token;
+              options.callback(token);
+            },
+          });
+          return id;
         }),
         execute: sandbox.stub(),
-        reset: sandbox.spy(),
+        getResponse: (id) => responses[id] || '',
+        reset: sandbox.spy((id) => { responses[id] = ''; }),
       };
     });
 
@@ -228,17 +238,49 @@ describe('Captcha required constraint', () => {
       assert.deepEqual(api.execute.args, [[0], [1]]);
     });
 
-    it('should preload through the existing observer without executing a challenge', async () => {
-      createCaptcha();
-      const observer = global.IntersectionObserver.firstCall.args[0];
-      observer([{ isIntersecting: true }]);
+    it('should render the Invisible widget before submission without executing a challenge', async () => {
+      const instance = createCaptcha();
       const script = document.querySelector('script');
       assert.equal(new URL(script.src).searchParams.get('render'), 'explicit');
       window.grecaptcha = api;
       script.onload();
       await flush();
-      assert.equal(api.render.callCount, 0);
+      assert.equal(api.render.callCount, 1);
+      assert.equal(instance.widgetId, 0);
+      assert.equal(callbacks[0].size, 'invisible');
       assert.equal(api.execute.callCount, 0);
+      assert.equal(document.querySelectorAll('.grecaptcha-badge').length, 1);
+      const host = api.render.firstCall.args[0];
+      instance.reset();
+      assert.equal(instance.form.querySelector('[data-captcha-widget]').firstChild, host);
+      const token = instance.getToken();
+      await flush();
+      assert.equal(api.render.callCount, 1);
+      callbacks[0].callback(testToken);
+      assert.equal(await token, testToken);
+      instance.reset();
+      assert.equal(document.querySelectorAll('.grecaptcha-badge').length, 1);
+      instance.dispose();
+      assert.equal(document.querySelectorAll('.grecaptcha-badge').length, 0);
+    });
+
+    it('should retry rendering after initialization fails without executing early', async () => {
+      window.grecaptcha = api;
+      const { render } = api;
+      api.render = sandbox.stub();
+      api.render.onFirstCall().throws(new Error('render failed'));
+      api.render.onSecondCall().callsFake(render);
+      const instance = createCaptcha();
+      instance.onLoadError = sandbox.spy();
+      await assert.rejects(instance.getToken(), /render failed/);
+      assert.equal(instance.onLoadError.callCount, 1);
+      assert.equal(api.execute.callCount, 0);
+      const token = instance.getToken();
+      await flush();
+      assert.equal(api.execute.firstCall.args[0], 0);
+      callbacks[0].callback(testToken);
+      assert.equal(await token, testToken);
+      assert.equal(api.render.callCount, 2);
     });
 
     it('should reuse a classic script already loading on the page', async () => {
@@ -293,9 +335,10 @@ describe('Captcha required constraint', () => {
       await rejection;
       const retry = instance.getToken();
       await clock.tickAsync(0);
-      callbacks[0].callback('late-token');
-      callbacks[1].callback('fresh-token');
+      api.render.firstCall.args[1].callback('late-token');
+      callbacks[0].callback('fresh-token');
       assert.equal(await retry, 'fresh-token');
+      assert.equal(api.render.callCount, 1);
       assert.equal(api.reset.firstCall.args[0], 0);
       assert.equal(clock.countTimers(), 0);
     });
@@ -311,9 +354,10 @@ describe('Captcha required constraint', () => {
         const retry = instance.getToken();
         await flush();
         assert.equal(api.reset.firstCall.args[0], 0);
-        callbacks[0].callback('stale');
-        callbacks[1].callback('fresh');
+        api.render.firstCall.args[1].callback('stale');
+        callbacks[0].callback('fresh');
         assert.equal(await retry, 'fresh');
+        assert.equal(api.render.callCount, 1);
       });
     });
 
@@ -338,14 +382,34 @@ describe('Captcha required constraint', () => {
       await flush();
       const rejection = assert.rejects(token, /cancelled/);
       instance.dispose();
-      callbacks[1].callback('stale');
+      callbacks[0].callback('stale');
+      instance.onExpired = sandbox.spy();
+      callbacks[0]['expired-callback']();
       await rejection;
+      assert.equal(instance.onExpired.callCount, 0);
+      assert.equal(instance.form.querySelector('[data-captcha-widget]').childElementCount, 0);
+      assert.equal(instance.widgetId, undefined);
+      assert.equal(api.render.callCount, 1);
       await assert.rejects(instance.getToken(), /removed/);
     });
 
-    it('should reject missing site keys without changing the spreadsheet v2 path', async () => {
+    it('should not render after disposal while the API is still loading', async () => {
       const instance = createCaptcha();
-      instance.config = { ...config, siteKey: '' };
+      const token = instance.getToken();
+      const rejection = assert.rejects(token, /cancelled/);
+      instance.dispose();
+      window.grecaptcha = api;
+      document.querySelector('script').dispatchEvent(new window.Event('load'));
+      await rejection;
+      await flush();
+      assert.equal(api.render.callCount, 0);
+      assert.equal(api.execute.callCount, 0);
+      assert.equal(instance.form.querySelector('[data-captcha-widget]').childElementCount, 0);
+    });
+
+    it('should reject missing site keys without changing the spreadsheet v2 path', async () => {
+      config = { ...config, siteKey: '' };
+      const instance = new GoogleReCaptcha(config, 'captcha', 'captcha', 'form');
       await assert.rejects(instance.getToken(), /site key is missing/);
       const sheetCaptcha = new GoogleReCaptcha(config, 'captcha', 'captcha', 'form', false);
       assert.equal(sheetCaptcha.isV2, false);

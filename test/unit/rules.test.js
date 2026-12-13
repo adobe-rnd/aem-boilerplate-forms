@@ -90,14 +90,23 @@ describe('Rule engine', () => {
       parent.append(htmlForm);
       document.body.append(parent);
       callbacks = [];
+      const responses = [];
       api = {
         ready: (callback) => callback(),
         render: sandbox.spy((container, options) => {
-          callbacks.push(options);
-          return callbacks.length - 1;
+          const id = callbacks.length;
+          callbacks.push({
+            ...options,
+            callback: (token) => {
+              responses[id] = token;
+              options.callback(token);
+            },
+          });
+          return id;
         }),
         execute: sandbox.spy(),
-        reset: sandbox.spy(),
+        getResponse: (id) => responses[id] || '',
+        reset: sandbox.spy((id) => { responses[id] = ''; }),
       };
       previousCaptcha = window.grecaptcha;
       previousObserver = global.IntersectionObserver;
@@ -122,6 +131,7 @@ describe('Rule engine', () => {
       htmlForm.querySelector('button').click();
       await flush();
       assert.equal(api.execute.callCount, 0);
+      assert.equal(api.render.callCount, 1);
       assert.equal(transport.callCount, 0);
       assert.equal(model.captcha.required, true);
       assert.equal(htmlForm.dataset.submitting, 'false');
@@ -189,12 +199,13 @@ describe('Rule engine', () => {
       assert.equal(htmlForm.dataset.submitting, 'false');
       htmlForm.querySelector('button').click();
       await flush();
-      callbacks[0].callback('stale');
-      callbacks[1].callback('fresh');
+      api.render.firstCall.args[1].callback('stale');
+      callbacks[0].callback('fresh');
       await flush();
       assert.equal(transport.callCount, 1);
       const metadata = JSON.parse(transport.firstCall.args[1].body.get('submitMetadata'));
       assert.equal(metadata.captchaInfo['$form.security.captcha'], 'fresh');
+      assert.equal(api.render.callCount, 1);
     });
 
     it('should not replay a failed POST and acquire a new token on user retry', async () => {
@@ -208,7 +219,7 @@ describe('Rule engine', () => {
       assert.equal(htmlForm.dataset.submitting, 'false');
       htmlForm.querySelector('button').click();
       await flush();
-      callbacks[1].callback('second');
+      callbacks[0].callback('second');
       await flush();
       assert.equal(transport.callCount, 2);
       const metadata = JSON.parse(transport.secondCall.args[1].body.get('submitMetadata'));
@@ -231,7 +242,7 @@ describe('Rule engine', () => {
         assert.equal(model.captcha.value, '');
         htmlForm.querySelector('button').click();
         await flush();
-        callbacks[1].callback('second-token');
+        callbacks[0].callback('second-token');
         await flush();
         assert.equal(handler.callCount, 2);
         assert.equal(transport.callCount, 2);
@@ -290,7 +301,7 @@ describe('Rule engine', () => {
       assert.ok(debugLog.called);
       htmlForm.querySelector('button').click();
       await flush();
-      callbacks[1].callback('private-response-token');
+      callbacks[0].callback('private-response-token');
       await flush();
       assert.equal(transport.callCount, 1);
       assert.equal(htmlForm.dataset.submitting, 'false');
@@ -321,7 +332,7 @@ describe('Rule engine', () => {
         replacement.querySelector('button').click();
         await flush();
         assert.equal(api.execute.callCount, 1);
-        callbacks[0]['error-callback']();
+        callbacks[api.execute.lastCall.args[0]]['error-callback']();
         await flush();
         assert.equal(replacement.dataset.submitting, 'false');
       } finally {

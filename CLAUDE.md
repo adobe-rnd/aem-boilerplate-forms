@@ -70,6 +70,8 @@ blocks/form/
 AEM-based classic reCAPTCHA v2 is Invisible-only. Its browser submit and rule-token
 paths share token acquisition in `rules/index.js`; see `rules-engine.md` for
 validation, existing-content alignment and compatible deployment requirements.
+V2 renders its Invisible widget before submission, preserves it on token reset,
+and removes its host contents on disposal; token execution remains submit-driven.
 
 ## Coding Conventions
 

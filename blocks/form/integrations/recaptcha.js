@@ -13,6 +13,8 @@ export default class GoogleReCaptcha {
 
   widgetId;
 
+  widgetPromise;
+
   script;
 
   observer;
@@ -37,8 +39,6 @@ export default class GoogleReCaptcha {
     this.pending?.reject(new Error('reCAPTCHA execution was cancelled.'));
     this.pending = null;
     if (this.widgetId != null) window.grecaptcha.reset(this.widgetId);
-    this.widgetId = undefined;
-    this.form?.querySelector('[data-captcha-widget]')?.replaceChildren();
   }
 
   dispose() {
@@ -47,26 +47,26 @@ export default class GoogleReCaptcha {
     this.observer?.disconnect();
     this.onDispose?.();
     this.reset();
+    this.widgetId = undefined;
+    this.form?.querySelector('[data-captcha-widget]')?.replaceChildren();
   }
 
-  getV2Token() {
-    if (this.pending) return this.pending.promise;
-    this.reset();
-    const pending = {};
-    const promise = new Promise((resolve, reject) => {
-      pending.reject = reject;
-      this.#loadV2Script().then((api) => {
-        if (this.pending !== pending || this.disposed) return;
+  initializeV2() {
+    if (!this.widgetPromise) {
+      this.widgetPromise = this.#loadV2Script().then((api) => {
+        if (this.disposed) throw new Error('reCAPTCHA form was removed.');
         const container = this.form?.querySelector('[data-captcha-widget]');
         if (!container) throw new Error('reCAPTCHA widget container is missing.');
         const host = document.createElement('div');
         container.replaceChildren(host);
         const complete = (token, error) => {
-          if (this.pending !== pending) return;
+          const { pending } = this;
+          if (this.disposed || container.firstChild !== host || !pending?.executing) return;
+          if (!error && token && api.getResponse(this.widgetId) !== token) return;
           this.pending = null;
-          if (error) reject(error);
-          else if (typeof token !== 'string' || !token) reject(new Error('reCAPTCHA returned an empty token.'));
-          else resolve(token);
+          if (error) pending.reject(error);
+          else if (typeof token !== 'string' || !token) pending.reject(new Error('reCAPTCHA returned an empty token.'));
+          else pending.resolve(token);
         };
         this.widgetId = api.render(host, {
           sitekey: this.config.siteKey,
@@ -74,12 +74,31 @@ export default class GoogleReCaptcha {
           callback: (token) => complete(token),
           'expired-callback': () => {
             const error = new Error('reCAPTCHA expired. Please try again.');
-            if (this.pending === pending) complete(null, error);
-            else if (container.firstChild === host) this.onExpired?.(error);
+            if (this.pending) complete(null, error);
+            else if (!this.disposed && container.firstChild === host) this.onExpired?.(error);
           },
           'error-callback': () => complete(null, new Error('reCAPTCHA failed. Please try again.')),
         });
         if (this.widgetId == null) throw new Error('Unable to render reCAPTCHA.');
+        return api;
+      }).catch((error) => {
+        this.widgetPromise = null;
+        throw error;
+      });
+    }
+    return this.widgetPromise;
+  }
+
+  getV2Token() {
+    if (this.pending) return this.pending.promise;
+    this.reset();
+    const pending = {};
+    const promise = new Promise((resolve, reject) => {
+      pending.resolve = resolve;
+      pending.reject = reject;
+      this.initializeV2().then((api) => {
+        if (this.pending !== pending || this.disposed) return;
+        pending.executing = true;
         api.execute(this.widgetId);
       }).catch((error) => {
         if (this.pending === pending) {
@@ -155,7 +174,15 @@ export default class GoogleReCaptcha {
   }
 
   loadCaptcha(form) {
-    if (this.isV2) this.form = form;
+    if (this.isV2) {
+      this.form = form;
+      if (form && this.config.siteKey) {
+        this.initializeV2().catch((error) => {
+          if (!this.disposed) this.onLoadError?.(error);
+        });
+        return;
+      }
+    }
     if (form && this.config.siteKey) {
       const submit = form.querySelector('button[type="submit"]');
       const obs = new IntersectionObserver((entries) => {
@@ -163,9 +190,7 @@ export default class GoogleReCaptcha {
           if (entry.isIntersecting) {
             const { siteKey } = this.config;
             const url = this.config.uri;
-            if (this.isV2) {
-              this.#loadV2Script().catch((error) => this.onLoadError?.(error));
-            } else if (this.config.version === 'enterprise') {
+            if (this.config.version === 'enterprise') {
               this.#loadScript(`${url}?render=${siteKey}`);
             } else {
               this.#loadScript(`https://www.google.com/recaptcha/api.js?render=${siteKey}`);

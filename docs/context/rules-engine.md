@@ -28,10 +28,11 @@ generated functions/runtime bundles or introducing circular controller imports.
 For AEM-based EDS forms, `properties["fd:captcha"].config.version === "v2"`
 selects the Invisible widget path in `integrations/recaptcha.js`. It loads the
 configured classic API URL with `render=explicit`, waits for `grecaptcha.ready`,
-renders with `size=invisible`, and executes the returned widget ID (including 0).
-It preloads through the existing submit-button intersection observer, like v3
-and Enterprise. Immediate submission also initializes and awaits the API, so
-correctness does not depend on the observer firing first. Script insertion stays
+renders once with `size=invisible` as soon as the form and API are ready, so
+Google can display its badge before submission. Token acquisition waits for
+that initialization and only then executes the returned widget ID (including 0).
+Token resets preserve the widget and its host; disposal resets it and removes
+the host contents. V3 and Enterprise retain their submit-button observer. Script insertion stays
 in the existing loader; shared readiness and retry handling apply only to v2.
 
 The submit-button click path, native submit events from keyboard/requestSubmit,
@@ -51,7 +52,9 @@ a callback, acquisition can remain pending until reset; there is no invented
 challenge-close detection or automatic retry. The separate 15-second
 script/API-readiness timeout remains. Submission failures retain the
 existing form error UX. A retry resets the previous widget and obtains a fresh
-token; stale widget callbacks cannot complete the new attempt. There is no
+token without rendering another widget. Callbacks ignore cancelled/disposed
+executions, and success tokens must match the widget's current `getResponse()`
+before completing the active attempt. There is no
 automatic POST replay after a failed or ambiguous response. Google's tokens
 expire after two minutes and can be verified only once; this token restriction
 does not impose a two-minute limit on solving a challenge.
