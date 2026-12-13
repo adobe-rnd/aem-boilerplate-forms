@@ -20,6 +20,13 @@
 import { registerFunctions } from './model/afb-runtime.min.js';
 
 const preloadedUrls = new Set();
+const captchaTokens = new WeakMap();
+
+export function bindCaptchaToken(form, getToken) {
+  const scope = form.getRuleNode();
+  captchaTokens.set(scope, getToken);
+  return () => captchaTokens.delete(scope);
+}
 
 /**
  * Preloads script URLs so the browser fetches them once; main and worker
@@ -72,6 +79,16 @@ export default async function registerCustomFunctions(customFunctionsPath, codeB
 
     const ootbFunctionModule = await import('./functions.js');
     registerFunctionsInRuntime(ootbFunctionModule);
+    registerFunctions({
+      fetchCaptchaToken: (globals) => {
+        if (globals.form.$captcha?.$properties?.['fd:captcha']?.config?.version !== 'v2') {
+          return ootbFunctionModule.fetchCaptchaToken(globals);
+        }
+        const getToken = captchaTokens.get(globals.form);
+        if (!getToken) throw new Error('reCAPTCHA form integration is not initialized.');
+        return getToken();
+      },
+    });
     if (codeBasePath != null && codeBasePath !== undefined && customFunctionsPath
       && customFunctionsPath !== undefined) {
       const customFunctionModule = await import(`${codeBasePath}${customFunctionsPath}`);

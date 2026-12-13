@@ -653,7 +653,7 @@ main .form form .checkbox-wrapper.field-invalid > .field-description {
       order: 1;
 }
 
-main .form form:not(.edit-mode) .captcha-wrapper{
+main .form form:not(.edit-mode) .captcha-wrapper:not([data-captcha-invisible]) {
     display: none ;
 }
 

@@ -68,6 +68,14 @@ blocks/form/
 | [`form-block-components.md`](docs/context/form-block-components.md) | Renderers, component decorator, subscription system | Adding or modifying components, rendering pipeline |
 | [`rules-engine.md`](docs/context/rules-engine.md) | Model internals, afb-runtime, event system, custom functions | Debugging rule evaluation, model state, custom functions |
 
+AEM-based classic reCAPTCHA v2 is Invisible-only. Its browser submit and rule-token
+paths share token acquisition in `rules/index.js`; see `rules-engine.md` for
+validation, existing-content alignment and compatible deployment requirements.
+V2 renders its Invisible widget before submission, preserves it on token reset,
+and removes its host contents on disposal; token execution remains submit-driven.
+Provider routing follows configuration for both AEM and sheet forms; sheets keep
+their DOM validation and JSON CAPTCHA transport, without the AEM coordinator.
+
 ## Coding Conventions
 
 - **Linter**: Airbnb ESLint config

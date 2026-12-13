@@ -28,7 +28,7 @@ import {
   createRadioOrCheckboxUsingEnum,
   fetchData,
 } from '../util.js';
-import registerCustomFunctions, { preloadFunctionScripts } from './functionRegistration.js';
+import registerCustomFunctions, { bindCaptchaToken, preloadFunctionScripts } from './functionRegistration.js';
 import { LOG_LEVEL } from '../constant.js';
 import { createOptimizedPicture } from '../../../scripts/aem.js';
 
@@ -306,7 +306,125 @@ function handleRuleEngineEvent(e, form, generateFormRendition) {
   }
 }
 
+class ValidationBlocked extends Error {}
+
+function bindCaptchaSubmission(form, htmlForm, captcha) {
+  if (!captcha?.isV2) return null;
+  if (captcha.submission) return captcha.submission;
+  let busy = false;
+  let handoff = false;
+  let started = false;
+  let submitUrl;
+  const field = form.getElement(captcha.id);
+  const surface = htmlForm.querySelector('[data-captcha-widget]');
+  const setBusy = (value) => {
+    busy = value;
+    htmlForm.dataset.submitting = String(value);
+    htmlForm.toggleAttribute('aria-busy', value);
+  };
+  const finish = (error) => {
+    handoff = false;
+    started = false;
+    field.value = '';
+    captcha.reset();
+    setBusy(false);
+    if (error && !(error instanceof ValidationBlocked)) {
+      form.logger.error('reCAPTCHA v2 submission failed. See the field validation message for details.');
+      updateOrCreateInvalidMsg(surface, error.message);
+    }
+  };
+  const validate = (ordinaryOnly = false) => {
+    const errors = [];
+    if (ordinaryOnly) {
+      form.visit((element) => {
+        if (!element.isContainer && element.id !== captcha.id) errors.push(...element.validate());
+      });
+    } else errors.push(...form.validate());
+    if (errors.length) {
+      form.logger.warn('reCAPTCHA v2 submission blocked by form validation.');
+      htmlForm.querySelector(`[id="${errors[0].fieldName}"]`)?.focus();
+      throw new ValidationBlocked('Please correct the invalid fields.');
+    }
+  };
+  const getToken = async () => {
+    if (captcha.disposed) throw new Error('reCAPTCHA form was removed.');
+    if (busy && !handoff) throw new Error('A form submission is already in progress.');
+    try {
+      if (handoff) {
+        handoff = false;
+        form.logger.debug('reCAPTCHA v2: reusing the click-acquired token in the submit rule.');
+        return field.value;
+      }
+      setBusy(true);
+      field.value = '';
+      updateOrCreateInvalidMsg(surface, '');
+      validate(true);
+      form.logger.debug('reCAPTCHA v2: requesting an Invisible challenge token.');
+      field.value = await captcha.getToken();
+      if (captcha.disposed) throw new Error('reCAPTCHA submission was cancelled.');
+      validate();
+      form.logger.debug('reCAPTCHA v2: token acquired and final validation passed.');
+      return field.value;
+    } catch (error) {
+      if (!captcha.disposed) finish(error);
+      throw error;
+    }
+  };
+  const completeRequest = (event) => {
+    const { request, targetEvent } = event.payload;
+    if (!busy || targetEvent?.type !== 'submit'
+      || request?.method !== 'POST' || request.url !== submitUrl) return;
+    form.logger.debug(`reCAPTCHA v2: submit request completed with ${event.type}.`);
+    finish(event.type === 'requestFailure'
+      ? new Error('Form submission failed. Please try again.') : undefined);
+  };
+  const subscriptions = [
+    form.subscribe((event) => {
+      submitUrl = event.payload?.action || form.action;
+      started = event.payload?.validate_form === false || form.isValid();
+      if (!started && busy) finish(new ValidationBlocked());
+    }, 'submit'),
+    form.subscribe(completeRequest, 'requestSuccess'),
+    form.subscribe(completeRequest, 'requestFailure'),
+  ];
+  const unbindToken = bindCaptchaToken(form, getToken);
+  captcha.onLoadError = (error) => {
+    form.logger.error('reCAPTCHA v2 script could not be loaded. Retry submission.');
+    updateOrCreateInvalidMsg(surface, error.message);
+  };
+  captcha.onExpired = (error) => {
+    form.logger.warn('reCAPTCHA v2 response expired; a fresh token is required.');
+    field.value = '';
+    if (busy && !started) finish(error);
+  };
+  captcha.onDispose = () => {
+    subscriptions.forEach((subscription) => subscription.unsubscribe());
+    unbindToken();
+    setBusy(false);
+  };
+  captcha.submission = {
+    async submit(dispatch) {
+      if (busy || captcha.disposed) {
+        form.logger.warn('reCAPTCHA v2: duplicate or disposed-form submission ignored.');
+        return;
+      }
+      try {
+        await getToken();
+        handoff = true;
+        dispatch();
+        handoff = false;
+        await form.waitForPromises();
+        if (!started && busy) finish();
+      } catch (error) {
+        if (busy) finish(error);
+      }
+    },
+  };
+  return captcha.submission;
+}
+
 function applyRuleEngine(htmlForm, form, captcha) {
+  const captchaSubmission = bindCaptchaSubmission(form, htmlForm, captcha);
   htmlForm.addEventListener('change', (e) => {
     const field = e.target;
     const { value, name, checked } = field;
@@ -338,9 +456,15 @@ function applyRuleEngine(htmlForm, form, captcha) {
   });
 
   htmlForm.addEventListener('click', async (e) => {
-    if (e.target.tagName === 'BUTTON') {
-      const element = form.getElement(e.target.id);
-      if (e.target.type === 'submit' && captcha) {
+    const button = captchaSubmission ? e.target.closest('button') : e.target;
+    if (button?.tagName === 'BUTTON') {
+      const element = form.getElement(button.id);
+      if (button.type === 'submit' && captcha) {
+        if (captchaSubmission) {
+          e.preventDefault();
+          await captchaSubmission.submit(() => element?.dispatch({ type: 'click' }));
+          return;
+        }
         const token = await captcha.getToken();
         form.getElement(captcha.id).value = token;
       }
@@ -349,6 +473,13 @@ function applyRuleEngine(htmlForm, form, captcha) {
       }
     }
   });
+  if (captchaSubmission) {
+    htmlForm.addEventListener('submit', (e) => {
+      e.preventDefault();
+      const button = e.submitter || htmlForm.querySelector('button[type="submit"]');
+      if (button) captchaSubmission.submit(() => form.getElement(button.id)?.dispatch({ type: 'click' }));
+    });
+  }
 }
 
 // Field property names in fieldChanged payload (af2-web-runtime)
@@ -396,6 +527,8 @@ function applyFieldChangeToFormModel(form, payload, onlyNotifyView = false) {
 }
 
 export async function loadRuleEngine(formDef, htmlForm, captcha, genFormRendition, data) {
+  if (htmlForm.dataset.source === 'sheet') return;
+  if (captcha?.isV2 && captcha.submission) return;
   const ruleEngine = await import('./model/afb-runtime.min.js');
   const form = ruleEngine.restoreFormInstance(formDef, data, { logLevel: LOG_LEVEL });
   window.myForm = form;

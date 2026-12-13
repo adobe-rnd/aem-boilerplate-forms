@@ -388,7 +388,8 @@
                 "template": {
                   "jcr:title": "Captcha (Invisible)",
                   "fieldType": "captcha",
-                  "required": true
+                  "required": true,
+                  "recaptchaSize": "invisible"
                 }
               }
             }
