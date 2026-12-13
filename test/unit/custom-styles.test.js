@@ -4,7 +4,7 @@ import fs from 'fs';
 import path from 'path';
 import { fileURLToPath } from 'url';
 import DocBasedFormToAF from '../../blocks/form/transform.js';
-import decorate from '../../blocks/form/form.js';
+import decorate, { resolveFormTheme } from '../../blocks/form/form.js';
 import { createBlock } from './testUtils.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
@@ -146,6 +146,107 @@ describe('Custom form styles', () => {
       assert.ok(link, 'stylesheet link should be added');
       assert.ok(!link.href.includes('/base//'), 'href should not contain double slash between base and style path');
       assert.ok(link.href.includes('/base/blocks/form/form-2.css'), 'href should be base + style path');
+    });
+  });
+
+  describe('resolveFormTheme', () => {
+    it('resolves a named theme to its folder entry CSS and class', () => {
+      assert.deepStrictEqual(resolveFormTheme({ theme: 'dark' }), {
+        themeClass: 'theme-dark',
+        cssPath: '/blocks/form/themes/dark/dark.css',
+      });
+    });
+
+    it('prefers a named theme over a leftover style path', () => {
+      const result = resolveFormTheme({ theme: 'dark', style: 'styles/custom.css' });
+      assert.strictEqual(result.cssPath, '/blocks/form/themes/dark/dark.css');
+    });
+
+    it('uses the style path when theme is "custom"', () => {
+      assert.deepStrictEqual(resolveFormTheme({ theme: 'custom', style: 'styles/custom.css' }), {
+        cssPath: '/styles/custom.css',
+      });
+    });
+
+    it('adds a theme class from themeName when theme is "custom"', () => {
+      assert.deepStrictEqual(resolveFormTheme({ theme: 'custom', style: 'styles/acme.css', themeName: 'Acme' }), {
+        cssPath: '/styles/acme.css',
+        themeClass: 'theme-acme',
+      });
+    });
+
+    it('ignores themeName unless theme is "custom"', () => {
+      assert.deepStrictEqual(resolveFormTheme({ style: 'styles/acme.css', themeName: 'acme' }), {
+        cssPath: '/styles/acme.css',
+      });
+    });
+
+    it('ignores an invalid themeName but still loads the style path', () => {
+      assert.deepStrictEqual(resolveFormTheme({ theme: 'custom', style: 'styles/acme.css', themeName: 'acme corp' }), {
+        cssPath: '/styles/acme.css',
+      });
+    });
+
+    it('uses the style path when theme is unset (legacy forms)', () => {
+      assert.deepStrictEqual(resolveFormTheme({ style: '/styles/custom.css' }), {
+        cssPath: '/styles/custom.css',
+      });
+    });
+
+    it('returns nothing for invalid theme names', () => {
+      assert.deepStrictEqual(resolveFormTheme({ theme: '../evil' }), {});
+    });
+
+    it('returns nothing when neither theme nor style is set', () => {
+      assert.deepStrictEqual(resolveFormTheme({}), {});
+      assert.deepStrictEqual(resolveFormTheme(undefined), {});
+    });
+  });
+
+  describe('form theme via decorate', () => {
+    beforeEach(() => {
+      document.head.innerHTML = '';
+      window.hlx = { codeBasePath: '/base' };
+    });
+
+    afterEach(() => {
+      document.head.innerHTML = '';
+    });
+
+    it('adds the theme class to the block and loads the theme CSS', async () => {
+      const formDef = {
+        adaptiveform: '0.10.0',
+        metadata: {},
+        properties: { theme: 'dark' },
+        items: [],
+        id: 'test-form',
+      };
+      const block = createBlock(formDef);
+      block.classList.add('form', 'theme-stale');
+
+      await decorate(block);
+
+      assert.ok(block.classList.contains('theme-dark'), 'block should have theme-dark class');
+      assert.ok(!block.classList.contains('theme-stale'), 'stale theme classes should be removed');
+      const link = document.head.querySelector('link[rel="stylesheet"][href*="/base/blocks/form/themes/dark/dark.css"]');
+      assert.ok(link, 'theme stylesheet should be loaded');
+    });
+
+    it('loads the custom style path and adds no theme class when theme is "custom"', async () => {
+      const formDef = {
+        adaptiveform: '0.10.0',
+        metadata: {},
+        properties: { theme: 'custom', style: 'blocks/form/form-2.css' },
+        items: [],
+        id: 'test-form',
+      };
+      const block = createBlock(formDef);
+
+      await decorate(block);
+
+      assert.ok(![...block.classList].some((c) => c.startsWith('theme-')), 'no theme class expected');
+      assert.ok(document.head.querySelector('link[rel="stylesheet"][href*="/base/blocks/form/form-2.css"]'));
+      assert.ok(!document.head.querySelector('link[href*="/themes/"]'), 'no theme stylesheet expected');
     });
   });
 

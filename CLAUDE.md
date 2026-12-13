@@ -24,7 +24,7 @@ blocks/form/
 ├── form.css                          — Base form styling
 ├── mappings.js                       — Component decorator registry (OOTBComponentDecorators)
 ├── util.js                           — DOM creation helpers (createLabel, createInput, etc.)
-├── constant.js                       — Shared constants (LOG_LEVEL, emailPattern, etc.)
+├── constant.js                       — Shared constants (LOG_LEVEL, defaultErrorMessages, etc.)
 ├── submit.js                         — Form submission handlers
 ├── transform.js                      — Document-based form transformer
 ├── rules/
@@ -55,6 +55,7 @@ blocks/form/
 │   └── wizard/
 ├── integrations/
 │   └── recaptcha.js                  — Google reCAPTCHA integration
+├── themes/<name>/<name>.css          — Selectable form themes scoped to .form.theme-<name>
 └── models/                           — JSON schema fragments for authoring
 ```
 

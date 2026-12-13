@@ -10,13 +10,13 @@ export class UniversalEditorBase {
     dataSource: 'button[aria-label="Data Sources"]',
     mainInContentTree: 'li > [class*="content expandable collapsed"]',
     adaptiveFormPathInUE: 'main button[aria-label="Adaptive Form"]',
-    adaptiveFormDropdown: 'li[data-resource*="content/root/section/form"] button[aria-label]',
+    formRowInContentTree: '[role="row"][data-resource$="content/root/section/form"]',
     adaptiveFormInContentTree: 'li[data-resource*="content/root/section/form"] label[title="Adaptive Form"]',
+    annotatedForm: 'div[class="form block edit-mode"] form.edit-mode',
     componentPath: 'div[class="form block edit-mode"] [data-aue-resource*="/',
     componentSelectorValidation: 'li[data-resource*="/textinput"] [class="node-content selected"]',
     insertComponent: 'div[data-testid="right-rail-tools"] button[aria-label="Add"]',
     formPathInContentTree: 'li[data-resource*="/root/section/form"] p[class*="node-content"]',
-    formPathInUeSites: 'button[aria-label$="Adaptive Form"][type="button"]',
     sectionTwoPath: 'li[data-resource*="content/root/section"] div[class*="content expandable"]',
     defaultAndBlockMenu: 'div[role="presentation"][class*="Submenu-wrapper"]',
     adaptiveFormPathInBlockMenu: 'div[role="presentation"] div[data-key="blocks_form"]',
@@ -27,7 +27,6 @@ export class UniversalEditorBase {
     iFrameInPreview: 'iframe[class="penpal"]',
     panelHeaders: 'div[class="PanelHeader"]',
     propertyPagePath: 'button[aria-label="Properties"]',
-    componentTitleInProperties: 'textarea[aria-label="Title"]',
     deleteButton: 'button[aria-label="Delete"]',
     deleteConfirmationButton: '[data-variant="negative"][class*="aaz5ma_spectrum-ButtonGroup-Button"]',
     deletePopup: 'section[class*="spectrum-Dialog--destructive"]',
@@ -66,11 +65,12 @@ export class UniversalEditorBase {
     await expect(frame.locator(this.selectors.insertComponent)).toBeVisible({ timeout: 10000 });
     await frame.locator(this.selectors.insertComponent).click();
     await this.componentUtils.addComponent(frame, componentName);
-    await expect(frame.locator(this.selectors.adaptiveFormDropdown)).toBeVisible({ timeout: 15000 });
+    await expect(frame.locator(this.selectors.formRowInContentTree)).toBeVisible({ timeout: 15000 });
     const componentPath = `${this.selectors.componentPath}${component}"]`;
     await expect(iframe.locator(componentPath)).toBeVisible({ timeout: 20000 });
     await iframe.locator(componentPath).click({ force: true });
-    await expect(frame.locator(`li[data-resource*="${component}"]`)).toBeVisible({ timeout: 2000 });
+    await this.expandContentTreeField(frame, 'content/root/section/form');
+    await expect(frame.locator(`[role="row"][data-resource*="/${component}"]`)).toBeVisible({ timeout: 2000 });
   }
 
   async verifyComponentDelete(page, frame, component) {
@@ -91,19 +91,17 @@ export class UniversalEditorBase {
   // This function expands the tree nodes in the content tree to reach a specific field.
   // Do not include leaf nodes (fields) in the path that do not have an expand/collapse button.
   // Only intermediate nodes with expandable behavior should be part of the path.
-  async expandContentTreeField(page, frame,  path) {
+  async expandContentTreeField(frame, path) {
     await this.componentUtils.verifyAndClickContentTree(frame);
     const nodeNames = path.split('/').filter(Boolean);
-    for (const nodeName of nodeNames) {
-      const expandButtonSelector = `li[data-resource$="${nodeName}"][class*="treenode"] button`;
-      const expandButton = frame.locator(expandButtonSelector).first();
-      await expect(expandButton).toBeVisible({ timeout: 5000 });
-
-      const ariaLabel = await expandButton.getAttribute('aria-label');
-      if (ariaLabel.includes('Expand Node')) {
-        await expandButton.click();
-        await expect(expandButton).toHaveAttribute('aria-label', 'Collapse Node');
+    for (let i = 1; i <= nodeNames.length; i += 1) {
+      const nodePath = nodeNames.slice(0, i).join('/');
+      const row = frame.locator(`[role="row"][data-resource$="${nodePath}"]`).first();
+      await expect(row).toHaveAttribute('aria-expanded', /^(true|false)$/, { timeout: 5000 });
+      if (await row.getAttribute('aria-expanded') === 'false') {
+        await row.locator('button[slot="chevron"]').click();
       }
+      await expect(row).toHaveAttribute('aria-expanded', 'true');
     }
   }
 }
