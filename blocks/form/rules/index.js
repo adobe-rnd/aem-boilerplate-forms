@@ -353,15 +353,15 @@ function bindCaptchaSubmission(form, htmlForm, captcha) {
       if (handoff) {
         handoff = false;
         form.logger.debug('reCAPTCHA v2: reusing the click-acquired token in the submit rule.');
-      } else {
-        setBusy(true);
-        field.value = '';
-        updateOrCreateInvalidMsg(surface, '');
-        validate(true);
-        form.logger.debug('reCAPTCHA v2: requesting an Invisible challenge token.');
-        field.value = await captcha.getToken();
-        if (captcha.disposed) throw new Error('reCAPTCHA submission was cancelled.');
+        return field.value;
       }
+      setBusy(true);
+      field.value = '';
+      updateOrCreateInvalidMsg(surface, '');
+      validate(true);
+      form.logger.debug('reCAPTCHA v2: requesting an Invisible challenge token.');
+      field.value = await captcha.getToken();
+      if (captcha.disposed) throw new Error('reCAPTCHA submission was cancelled.');
       validate();
       form.logger.debug('reCAPTCHA v2: token acquired and final validation passed.');
       return field.value;
@@ -381,7 +381,7 @@ function bindCaptchaSubmission(form, htmlForm, captcha) {
   const subscriptions = [
     form.subscribe((event) => {
       submitUrl = event.payload?.action || form.action;
-      started = form.isValid();
+      started = event.payload?.validate_form === false || form.isValid();
       if (!started && busy) finish(new ValidationBlocked());
     }, 'submit'),
     form.subscribe(completeRequest, 'requestSuccess'),
@@ -527,6 +527,7 @@ function applyFieldChangeToFormModel(form, payload, onlyNotifyView = false) {
 }
 
 export async function loadRuleEngine(formDef, htmlForm, captcha, genFormRendition, data) {
+  if (htmlForm.dataset.source === 'sheet') return;
   if (captcha?.isV2 && captcha.submission) return;
   const ruleEngine = await import('./model/afb-runtime.min.js');
   const form = ruleEngine.restoreFormInstance(formDef, data, { logLevel: LOG_LEVEL });

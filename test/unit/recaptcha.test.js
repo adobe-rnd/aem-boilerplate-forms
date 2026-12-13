@@ -407,12 +407,10 @@ describe('Captcha required constraint', () => {
       assert.equal(instance.form.querySelector('[data-captcha-widget]').childElementCount, 0);
     });
 
-    it('should reject missing site keys without changing the spreadsheet v2 path', async () => {
+    it('should reject missing v2 site keys', async () => {
       config = { ...config, siteKey: '' };
       const instance = new GoogleReCaptcha(config, 'captcha', 'captcha', 'form');
       await assert.rejects(instance.getToken(), /site key is missing/);
-      const sheetCaptcha = new GoogleReCaptcha(config, 'captcha', 'captcha', 'form', false);
-      assert.equal(sheetCaptcha.isV2, false);
     });
   });
 

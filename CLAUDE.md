@@ -72,6 +72,8 @@ paths share token acquisition in `rules/index.js`; see `rules-engine.md` for
 validation, existing-content alignment and compatible deployment requirements.
 V2 renders its Invisible widget before submission, preserves it on token reset,
 and removes its host contents on disposal; token execution remains submit-driven.
+Provider routing follows configuration for both AEM and sheet forms; sheets keep
+their DOM validation and JSON CAPTCHA transport, without the AEM coordinator.
 
 ## Coding Conventions
 

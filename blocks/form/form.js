@@ -359,7 +359,7 @@ export async function createForm(formDef, data, source = 'aem') {
       };
     }
     const pageName = getSitePageName(captchaField?.properties?.['fd:path']);
-    captcha = new GoogleReCaptcha(config, captchaField.id, captchaField.name, pageName, source !== 'sheet');
+    captcha = new GoogleReCaptcha(config, captchaField.id, captchaField.name, pageName);
     if (captcha.isV2) {
       const wrapper = form.querySelector('.captcha-wrapper');
       const widget = document.createElement('div');
@@ -380,7 +380,7 @@ export async function createForm(formDef, data, source = 'aem') {
   }
   transferRepeatableDOM(form, formDef, form, formId);
 
-  if (afModule && typeof Worker === 'undefined') {
+  if (source !== 'sheet' && afModule && typeof Worker === 'undefined') {
     window.setTimeout(async () => {
       afModule.loadRuleEngine(formDef, form, captcha, generateFormRendition, data);
     }, DELAY_MS);
@@ -394,13 +394,15 @@ export async function createForm(formDef, data, source = 'aem') {
       if (response.captcha?.isV2) {
         response.form.dataset.id = form.dataset.id;
         form.replaceWith(response.form);
-        const ruleEngine = afModule || await import('./rules/index.js');
-        await ruleEngine.loadRuleEngine(
-          formDef,
-          response.form,
-          response.captcha,
-          generateFormRendition,
-        );
+        if (currentSource !== 'sheet') {
+          const ruleEngine = afModule || await import('./rules/index.js');
+          await ruleEngine.loadRuleEngine(
+            formDef,
+            response.form,
+            response.captcha,
+            generateFormRendition,
+          );
+        }
       } else {
         document.querySelector(`[data-action="${form?.dataset?.action}"]`)?.replaceWith(response?.form);
       }
@@ -408,7 +410,7 @@ export async function createForm(formDef, data, source = 'aem') {
   });
 
   form.addEventListener('submit', (e) => {
-    if (captcha?.isV2) e.preventDefault();
+    if (source !== 'sheet' && captcha?.isV2) e.preventDefault();
     else handleSubmit(e, form, captcha);
   });
 

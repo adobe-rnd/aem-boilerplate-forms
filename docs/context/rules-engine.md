@@ -25,7 +25,7 @@ generated functions/runtime bundles or introducing circular controller imports.
 
 ## Classic reCAPTCHA v2 Invisible
 
-For AEM-based EDS forms, `properties["fd:captcha"].config.version === "v2"`
+For EDS forms, `properties["fd:captcha"].config.version === "v2"`
 selects the Invisible widget path in `integrations/recaptcha.js`. It loads the
 configured classic API URL with `render=explicit`, waits for `grecaptcha.ready`,
 renders once with `size=invisible` as soon as the form and API are ready, so
@@ -33,15 +33,19 @@ Google can display its badge before submission. Token acquisition waits for
 that initialization and only then executes the returned widget ID (including 0).
 Token resets preserve the widget and its host; disposal resets it and removes
 the host contents. V3 and Enterprise retain their submit-button observer. Script insertion stays
-in the existing loader; shared readiness and retry handling apply only to v2.
+in the existing loader. V2 reuses a matching classic script already on the page,
+with form-local readiness and retry promises rather than a shared script registry.
 
 The submit-button click path, native submit events from keyboard/requestSubmit,
 and the registered token hook used by authored `submitForm()` rules share one
 form-bound acquisition adapter. It validates ordinary fields first, without
 relaxing the CAPTCHA's required constraint. After receiving a token it validates
-the entire model again, including changes made while the challenge was open.
+the entire model, including changes made while the challenge was open.
+This acquisition check remains necessary for authored `submitForm` calls that
+explicitly bypass runtime validation. Otherwise the runtime also validates
+immediately before transport.
 A click that invokes an authored submit rule hands the same token to the hook
-instead of executing twice. Concurrent attempts are rejected or ignored at
+without repeating acquisition validation or executing twice. Concurrent attempts are rejected or ignored at
 these entry points.
 
 Provider errors and expiration reject the pending acquisition and use the
@@ -76,7 +80,11 @@ The runtime still exports
 existing REST transport. Widget IDs and verification secrets are not submitted.
 Direct arbitrary model `Submit` dispatches and WebMCP are outside this browser
 entry-point integration; no universal runtime interception was added.
-Enterprise/v3 acquisition and spreadsheet submission retain their existing paths.
+Enterprise/v3 loading and action behavior remain unchanged. Sheet forms select
+the provider by configured version too, but never bind the AEM model coordinator:
+their existing DOM validation and JSON transport still call `captcha.getToken()`
+and send `data["g-recaptcha-response"]`. Sheet reset/replacement preserves that
+separation; AEM forms continue to send qualified-name CAPTCHA metadata.
 
 ### Authoring and deployment
 

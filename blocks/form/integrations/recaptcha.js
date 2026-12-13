@@ -1,5 +1,3 @@
-const classicScripts = new Map();
-
 export default class GoogleReCaptcha {
   id;
 
@@ -17,22 +15,19 @@ export default class GoogleReCaptcha {
 
   script;
 
-  observer;
-
   pending;
 
   disposed = false;
 
-  constructor(config, id, name, formName, enableV2 = true) {
+  constructor(config, id, name, formName) {
     this.config = config;
     this.name = name;
     this.id = id;
     this.formName = formName;
-    this.enableV2 = enableV2;
   }
 
   get isV2() {
-    return this.enableV2 && this.config.version === 'v2';
+    return this.config.version === 'v2';
   }
 
   reset() {
@@ -44,7 +39,6 @@ export default class GoogleReCaptcha {
   dispose() {
     if (!this.isV2) return;
     this.disposed = true;
-    this.observer?.disconnect();
     this.onDispose?.();
     this.reset();
     this.widgetId = undefined;
@@ -132,81 +126,73 @@ export default class GoogleReCaptcha {
     const url = new URL(this.config.uri || 'https://www.google.com/recaptcha/api.js', document.baseURI);
     url.searchParams.set('render', 'explicit');
     url.searchParams.delete('onload');
-    if (!classicScripts.has(url.href)) {
-      const promise = new Promise((resolve, reject) => {
-        const timer = setTimeout(() => {
-          reject(new Error('reCAPTCHA loading timed out. Please try again.'));
-        }, 15000);
-        const existing = [...document.scripts].find((script) => {
-          const src = new URL(script.src || document.baseURI);
-          return src.origin === url.origin && src.pathname === url.pathname;
+    return new Promise((resolve, reject) => {
+      const timer = setTimeout(() => {
+        reject(new Error('reCAPTCHA loading timed out. Please try again.'));
+      }, 15000);
+      const existing = [...document.scripts].find((script) => {
+        const src = new URL(script.src || document.baseURI);
+        return src.origin === url.origin && src.pathname === url.pathname;
+      });
+      let loaded;
+      if (window.grecaptcha?.render) loaded = Promise.resolve(window.grecaptcha);
+      else if (existing) {
+        loaded = new Promise((onload, onerror) => {
+          existing.addEventListener('load', () => onload(window.grecaptcha), { once: true });
+          existing.addEventListener('error', () => onerror(new Error('reCAPTCHA script failed to load.')), { once: true });
         });
-        let loaded;
-        if (window.grecaptcha?.render) loaded = Promise.resolve(window.grecaptcha);
-        else if (existing) {
-          loaded = new Promise((onload, onerror) => {
-            existing.addEventListener('load', () => onload(window.grecaptcha), { once: true });
-            existing.addEventListener('error', () => onerror(new Error('reCAPTCHA script failed to load.')), { once: true });
-          });
-        } else loaded = this.#loadScript(url.href);
-        loaded.then((api) => {
-          if (typeof api?.ready !== 'function') throw new Error('reCAPTCHA API is unavailable.');
-          api.ready(() => {
-            clearTimeout(timer);
-            if (typeof api.render !== 'function' || typeof api.execute !== 'function') {
-              reject(new Error('reCAPTCHA API is unavailable.'));
-            } else resolve(api);
-          });
-        }).catch((error) => {
+      } else loaded = this.#loadScript(url.href);
+      loaded.then((api) => {
+        if (typeof api?.ready !== 'function') throw new Error('reCAPTCHA API is unavailable.');
+        api.ready(() => {
           clearTimeout(timer);
-          reject(error);
+          if (typeof api.render !== 'function' || typeof api.execute !== 'function') {
+            reject(new Error('reCAPTCHA API is unavailable.'));
+          } else resolve(api);
         });
+      }).catch((error) => {
+        clearTimeout(timer);
+        reject(error);
       });
-      classicScripts.set(url.href, promise);
-      promise.catch(() => {
-        classicScripts.delete(url.href);
-        this.script?.remove();
-        this.script = undefined;
-        this.loadPromise = null;
-      });
-    }
-    return classicScripts.get(url.href);
+    }).catch((error) => {
+      this.script?.remove();
+      this.script = undefined;
+      this.loadPromise = null;
+      throw error;
+    });
   }
 
   loadCaptcha(form) {
-    if (this.isV2) {
-      this.form = form;
-      if (form && this.config.siteKey) {
+    if (form && this.config.siteKey) {
+      if (this.isV2) {
+        this.form = form;
         this.initializeV2().catch((error) => {
           if (!this.disposed) this.onLoadError?.(error);
         });
-        return;
-      }
-    }
-    if (form && this.config.siteKey) {
-      const submit = form.querySelector('button[type="submit"]');
-      const obs = new IntersectionObserver((entries) => {
-        entries.forEach((entry) => {
-          if (entry.isIntersecting) {
-            const { siteKey } = this.config;
-            const url = this.config.uri;
-            if (this.config.version === 'enterprise') {
-              this.#loadScript(`${url}?render=${siteKey}`);
-            } else {
-              this.#loadScript(`https://www.google.com/recaptcha/api.js?render=${siteKey}`);
-            }
-            obs.disconnect();
-          }
-        });
-      });
-      if (submit == null) {
-        // eslint-disable-next-line no-console
-        console.warn('Captcha can not be loaded. Submit button is missing.');
-        // eslint-disable-next-line no-alert
-        alert('Captcha can not be loaded. Add Submit button.');
       } else {
-        if (this.isV2) this.observer = obs;
-        obs.observe(submit);
+        const submit = form.querySelector('button[type="submit"]');
+        const obs = new IntersectionObserver((entries) => {
+          entries.forEach((entry) => {
+            if (entry.isIntersecting) {
+              const { siteKey } = this.config;
+              const url = this.config.uri;
+              if (this.config.version === 'enterprise') {
+                this.#loadScript(`${url}?render=${siteKey}`);
+              } else {
+                this.#loadScript(`https://www.google.com/recaptcha/api.js?render=${siteKey}`);
+              }
+              obs.disconnect();
+            }
+          });
+        });
+        if (submit == null) {
+          // eslint-disable-next-line no-console
+          console.warn('Captcha can not be loaded. Submit button is missing.');
+          // eslint-disable-next-line no-alert
+          alert('Captcha can not be loaded. Add Submit button.');
+        } else {
+          obs.observe(submit);
+        }
       }
     } else {
       // eslint-disable-next-line no-console

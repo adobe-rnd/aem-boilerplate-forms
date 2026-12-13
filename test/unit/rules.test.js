@@ -155,6 +155,20 @@ describe('Rule engine', () => {
       });
     });
 
+    it('should validate the acquired token once before handoff and retain runtime transport validation', async () => {
+      await initialize(true);
+      const validate = sandbox.spy(model, 'validate');
+      htmlForm.querySelector('button').click();
+      await flush();
+      assert.equal(validate.callCount, 0);
+      callbacks[0].callback('token');
+      await flush();
+      assert.equal(validate.callCount, 2);
+      assert.equal(transport.callCount, 1);
+      assert.equal(htmlForm.dataset.submitting, 'false');
+      assert.equal(model.captcha.value, '');
+    });
+
     it('should use the same acquisition for native keyboard submission', async () => {
       await initialize();
       htmlForm.dispatchEvent(new window.SubmitEvent('submit', {
@@ -177,14 +191,45 @@ describe('Rule engine', () => {
       assert.equal(transport.callCount, 1);
     });
 
-    it('should revalidate fields changed while the challenge is open', async () => {
-      await initialize();
+    [
+      false,
+      true,
+      "submitForm('custom:completed', 'custom:failed', 'multipart/form-data', null, false())",
+    ].forEach((rule) => {
+      it(`should block fields changed during the challenge and allow retry with submit rule ${rule}`, async () => {
+        await initialize(rule);
+        htmlForm.querySelector('button').click();
+        await flush();
+        model.getElement('name').value = '';
+        callbacks[0].callback('token');
+        await flush();
+        assert.equal(transport.callCount, 0);
+        assert.equal(htmlForm.dataset.submitting, 'false');
+        assert.equal(model.captcha.value, '');
+        model.getElement('name').value = 'Ada';
+        htmlForm.querySelector('button').click();
+        await flush();
+        callbacks[0].callback('fresh');
+        await flush();
+        assert.equal(api.execute.callCount, 2);
+        assert.equal(transport.callCount, 1);
+        assert.equal(htmlForm.dataset.submitting, 'false');
+        assert.equal(model.captcha.value, '');
+      });
+    });
+
+    it('should complete and unlock an explicitly validation-bypassed submit', async () => {
+      await initialize("submitForm('custom:completed', 'custom:failed', 'multipart/form-data', null, false())");
+      const completed = sandbox.spy();
+      model.subscribe(completed, 'completed');
+      const validate = sandbox.spy(model, 'validate');
       htmlForm.querySelector('button').click();
       await flush();
-      model.getElement('name').value = '';
       callbacks[0].callback('token');
       await flush();
-      assert.equal(transport.callCount, 0);
+      assert.equal(validate.callCount, 1);
+      assert.equal(transport.callCount, 1);
+      assert.equal(completed.callCount, 1);
       assert.equal(htmlForm.dataset.submitting, 'false');
       assert.equal(model.captcha.value, '');
     });
@@ -324,14 +369,20 @@ describe('Rule engine', () => {
           first.form.querySelector('[data-captcha-widget]'),
           second.form.querySelector('[data-captcha-widget]'),
         );
+        first.form.querySelector('button').click();
+        await flush();
+        const cancelledWidget = api.execute.lastCall.args[0];
         first.form.reset();
         await flush();
+        callbacks[cancelledWidget].callback('cancelled-token');
+        await flush();
+        assert.equal(transport.callCount, 0);
         assert.equal(first.form.isConnected, false);
         assert.equal(second.form.isConnected, true);
         const replacement = parent.querySelector('form');
         replacement.querySelector('button').click();
         await flush();
-        assert.equal(api.execute.callCount, 1);
+        assert.equal(api.execute.callCount, 2);
         callbacks[api.execute.lastCall.args[0]]['error-callback']();
         await flush();
         assert.equal(replacement.dataset.submitting, 'false');
@@ -341,12 +392,49 @@ describe('Rule engine', () => {
       }
     });
 
-    it('should preserve the spreadsheet CAPTCHA placeholder and mode', async () => {
-      const definition = await initialize();
-      const sheet = await createForm(definition, undefined, 'sheet');
-      assert.equal(sheet.captcha.isV2, false);
-      assert.equal(sheet.form.querySelector('.captcha-wrapper').textContent, 'CAPTCHA');
-      assert.equal(sheet.form.querySelector('[data-captcha-widget]'), null);
+    ['v2', 'v3', 'enterprise'].forEach((version) => {
+      it(`should use configured ${version} acquisition with independent spreadsheet transport and reset`, async () => {
+        sandbox.stub(global, 'btoa').callsFake((value) => Buffer.from(value, 'latin1').toString('base64'));
+        const definition = await initialize();
+        definition.items[1].items[0].properties['fd:captcha'].config.version = version;
+        if (version !== 'v2') api.execute = sandbox.stub().resolves('sheet-token');
+        api.enterprise = { ready: (callback) => callback(), execute: sandbox.stub().resolves('sheet-token') };
+        const sheet = await createForm(definition, undefined, 'sheet');
+        const parent = document.createElement('div');
+        parent.append(sheet.form);
+        document.body.append(parent);
+        try {
+          await loadRuleEngine(definition, sheet.form, sheet.captcha, Sinon.stub());
+          assert.equal(window.myForm, model);
+          assert.equal(sheet.captcha.submission, undefined);
+          assert.equal(sheet.captcha.isV2, version === 'v2');
+          assert.equal(!!sheet.form.querySelector('[data-captcha-widget]'), version === 'v2');
+          sheet.form.querySelector('#name').value = 'Ada';
+          assert.equal(sheet.form.checkValidity(), true, sheet.form.outerHTML);
+          assert.equal(sheet.form.dataset.source, 'sheet');
+          assert.notEqual(sheet.form.dataset.submitting, 'true');
+          sheet.form.dispatchEvent(new window.SubmitEvent('submit', {
+            bubbles: true, cancelable: true, submitter: sheet.form.querySelector('button'),
+          }));
+          await flush();
+          assert.equal(sheet.form.querySelector('.error-message'), null, sheet.form.outerHTML);
+          if (version === 'v2') {
+            assert.equal(transport.callCount, 0);
+            callbacks[api.execute.lastCall.args[0]].callback('sheet-token');
+            await flush();
+          }
+          assert.equal(transport.callCount, 1);
+          const request = transport.firstCall.args[1];
+          assert.equal(request.method, 'POST');
+          assert.equal(JSON.parse(request.body).data['g-recaptcha-response'], 'sheet-token');
+          assert.equal(sheet.form.isConnected, false);
+          assert.equal(parent.querySelector('form').dataset.source, 'sheet');
+          assert.equal(window.myForm, model);
+          assert.equal(sheet.captcha.submission, undefined);
+        } finally {
+          sheet.captcha.dispose();
+        }
+      });
     });
 
     it('should keep v3 and Enterprise fields form-local without leaking into CAPTCHA-free forms', async () => {
