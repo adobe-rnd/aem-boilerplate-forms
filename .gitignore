@@ -29,4 +29,12 @@ LoginAuth.json
 
 # Skill distribution zip
 create-custom-component.zip
+<<<<<<< HEAD
 >>>>>>> 6df77f8 (Adding change via subscribe method (#173))
+=======
+
+# npm package build artifacts
+packages/aem-forms-block/dist/
+packages/aem-forms-block/node_modules/
+packages/aem-forms-block/*.tgz
+>>>>>>> 1ee7f95 (feat: add @aemforms/af-forms-block npm package (#192))
