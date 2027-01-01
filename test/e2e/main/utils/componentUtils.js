@@ -2,7 +2,6 @@ import { expect } from '../../fixtures.js';
 
 export class ComponentUtils {
   selectors = {
-    contentTreeLabel: '[aria-label="Content tree"]',
     deleteButton: 'button[aria-label="Delete"]',
     searchLocator: 'input[placeholder="Search component"][type="search"]'
   };
@@ -21,14 +20,12 @@ export class ComponentUtils {
     await frame.getByText("OK").click();
   }
   async verifyAndClickContentTree(frame) {
-    const contentTreeLabel = frame.locator(this.selectors.contentTreeLabel).first();
-    await expect(contentTreeLabel).toBeVisible({ timeout: 10000 });
-    const isContentTreeVisible = await frame
-      .getByText('Content tree')
-      .isVisible()
-      .catch(() => false);
-    if (!isContentTreeVisible) {
-      await contentTreeLabel.click();
+    const toggleButton = frame.getByRole('button', { name: 'Content tree', exact: true });
+    const contentTree = frame.getByRole('treegrid', { name: 'Content tree', exact: true });
+    await expect(toggleButton).toBeVisible({ timeout: 10000 });
+    if (!await contentTree.isVisible()) {
+      await toggleButton.click();
     }
+    await expect(contentTree).toBeVisible({ timeout: 10000 });
   }
 }

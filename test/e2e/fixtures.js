@@ -34,6 +34,17 @@ const test = base.extend({
       JSON.stringify({ result: srcCoverage }),
     );
   }, { auto: true }],
+  captureFramesOnFailure: [async ({ page }, use, testInfo) => {
+    await use();
+    if (testInfo.status === testInfo.expectedStatus) return;
+    await Promise.all(page.frames().map(async (frame, index) => {
+      const html = await frame.content().catch((error) => `<!-- ${error.message} -->`);
+      await fsPromises.writeFile(
+        testInfo.outputPath(`frame-${index}.html`),
+        `<!-- ${frame.name() || 'main'} ${frame.url()} -->\n${html}`,
+      );
+    }));
+  }, { auto: true }],
 });
 
 export { test, expect };

@@ -27,14 +27,14 @@ test.describe.skip('Forms Replace Component', () => {
     const componentPathInUE = iframeEditor.locator(`${selectors.componentPath}${component}"]`);
     await expect(frame.locator(selectors.propertyPagePath)).toBeVisible();
 
-    await universalEditorBase.expandContentTreeField(page, frame, 'content/root/section');
+    await universalEditorBase.expandContentTreeField(frame, 'content/root/section');
     try {
       await expect(frame.locator(`li[data-resource$="${fieldPath}"][class*="treenode"] button`)).toBeVisible({timeout: 6000});
     } catch (e) {
       await page.reload();
       await componentPathInUE.waitFor({ state: 'visible', timeout: 20000 });
     }
-    await universalEditorBase.expandContentTreeField(page, frame, fieldPath);
+    await universalEditorBase.expandContentTreeField(frame, fieldPath);
     const componentPathInContentTree = frame.locator(`li[data-resource$="${fieldPath}/${component}"][class*="treenode"]`).first();
     await frame.locator(universalEditorBase.selectors.adaptiveFormInContentTree).locator('span').click();
     await expect(frame.locator(universalEditorBase.selectors.adaptiveFormInContentTree).locator('..')).toHaveAttribute('aria-selected', 'true');
